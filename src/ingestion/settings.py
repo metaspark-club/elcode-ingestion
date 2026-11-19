@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     store_backend: Literal["memory", "postgres"] = "memory"
     model_base_url: str | None = None
     model_name: str = "fake"
+    model_api_key: SecretStr | None = None
+    model_version: str = "unspecified"
+    model_timeout_seconds: float = 120.0
     embedding_dimensions: int = 1024
     max_file_bytes: int = 20_000_000
     max_pages: int = 200
