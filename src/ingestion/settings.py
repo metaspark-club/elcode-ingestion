@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     operation_stale_seconds: int = 900
     operation_max_attempts: int = 3
     worker_recovery_interval_seconds: float = 30.0
+    max_request_bytes: int = 5_000_000
+    log_level: str = "INFO"
     model_base_url: str | None = None
     model_name: str = "fake"
     model_api_key: SecretStr | None = None

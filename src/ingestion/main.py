@@ -5,7 +5,10 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI
 
 from ingestion.api.health import router as health_router
+from ingestion.api.limits import RequestSizeLimit
 from ingestion.api.v1 import router as v1_router
+from ingestion.observability.logs import configure_logging
+from ingestion.observability.metrics import Metrics
 from ingestion.operations.db import build_engine, create_schema
 from ingestion.operations.memory_store import InMemoryOperationStore
 from ingestion.operations.postgres_store import PostgresOperationStore
@@ -23,6 +26,8 @@ def create_app(
     start_worker: bool = True,
 ) -> FastAPI:
     app_settings = settings if settings is not None else get_settings()
+    configure_logging(app_settings.log_level)
+    metrics = Metrics()
     engine = None
     operation_store: OperationStore
     if store is not None:
@@ -47,7 +52,11 @@ def create_app(
                 yield
                 return
             task = asyncio.create_task(
-                OperationWorker(operation_store, operation_registry).run_forever()
+                OperationWorker(operation_store, operation_registry, metrics).run_forever(
+                    stale_seconds=app_settings.operation_stale_seconds,
+                    max_attempts=app_settings.operation_max_attempts,
+                    recovery_interval=app_settings.worker_recovery_interval_seconds,
+                )
             )
             try:
                 yield
@@ -60,7 +69,9 @@ def create_app(
                 await engine.dispose()
 
     app = FastAPI(lifespan=lifespan)
+    app.add_middleware(RequestSizeLimit, max_request_bytes=app_settings.max_request_bytes)
     app.state.settings = app_settings
+    app.state.metrics = metrics
     app.state.store = operation_store
     app.state.registry = operation_registry
     app.include_router(health_router)
