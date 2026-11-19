@@ -22,7 +22,7 @@ class DoclingParser:
     def parse(self, data: bytes, limits: ParseLimits) -> ParsedDocument:
         try:
             from docling.document_converter import DocumentConverter
-            from docling_core.types.doc import (  # type: ignore[attr-defined]  # Public re-exports.
+            from docling_core.types.doc import (
                 DocItemLabel,
                 SectionHeaderItem,
                 TableItem,

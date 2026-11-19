@@ -37,8 +37,9 @@ strict = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["docling.*", "docx.*"]
+module = ["docling.*", "docling_core.*", "docx.*"]
 ignore_missing_imports = true
+follow_imports = "skip"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
