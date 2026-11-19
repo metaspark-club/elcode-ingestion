@@ -40,7 +40,7 @@ def make_embed_texts_handler(
                 or len(result) != len(batch)
                 or any(
                     len(vector) != expected_dimensions
-                    or any(not isinstance(value, float) for value in vector)
+                    or any(not isinstance(value, (int, float)) for value in vector)
                     for vector in result
                 )
             ):
