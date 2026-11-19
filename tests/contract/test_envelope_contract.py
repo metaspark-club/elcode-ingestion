@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+import ingestion.contracts.parsing  # noqa: F401  (registers the parse_document models)
 from ingestion.contracts.envelope import CONTRACT_MODELS, OperationRequest
 from ingestion.contracts.understanding import OPERATION_MODELS
 

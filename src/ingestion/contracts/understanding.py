@@ -143,3 +143,14 @@ OPERATION_MODELS: dict[str, type[BaseModel]] = {
     "extract_evidence_input": ExtractEvidenceInput,
     "extract_evidence_output": ExtractEvidenceOutput,
 }
+
+
+class ExtractEvidenceResult(_Strict):
+    """What the operation returns: verified items plus how many the model produced that failed
+    verification (fabricated quote, quote over 25 words) and were dropped."""
+
+    items: list[EvidenceItem]
+    dropped_items: int = Field(ge=0)
+
+
+OPERATION_MODELS["extract_evidence_result"] = ExtractEvidenceResult
