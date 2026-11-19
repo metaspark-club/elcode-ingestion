@@ -1,0 +1,23 @@
+from functools import lru_cache
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="INGESTION_")
+
+    service_secret: SecretStr | None = None
+    database_url: str | None = None
+    model_base_url: str | None = None
+    model_name: str = "fake"
+    embedding_dimensions: int = 1024
+    max_file_bytes: int = 20_000_000
+    max_pages: int = 200
+    max_passages: int = 2000
+    max_passage_words: int = 600
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
