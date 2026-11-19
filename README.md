@@ -40,6 +40,14 @@ Teammates' work is **mocked** here behind ports.
 
 Python 3.12 · uv · FastAPI · Pydantic v2 · pytest · ruff · mypy. Model access through ports; fakes for development and tests. Details are decided in the Wayfinder map's decision tickets.
 
+## Run it
+
+```bash
+uv sync
+uv run uvicorn ingestion.main:app --reload
+bash scripts/gates.sh
+```
+
 ## Key references
 
 - [Prompt and Context Engineering Plan (doc 12)](https://github.com/ELCODE-org/Marketing-Tool-Documentation/blob/main/docs/System%20Design/12.Prompt%20and%20Context%20Engineering%20Plan.md), Part A (A1–A8)
