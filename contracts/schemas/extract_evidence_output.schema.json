@@ -1,0 +1,123 @@
+{
+  "$defs": {
+    "EvidenceItem": {
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "entities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Entities",
+          "type": "array"
+        },
+        "field_hints": {
+          "items": {
+            "$ref": "#/$defs/FieldHint"
+          },
+          "title": "Field Hints",
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/EvidenceKind"
+        },
+        "passage": {
+          "pattern": "^P[0-9]+$",
+          "title": "Passage",
+          "type": "string"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "sensitivity": {
+          "$ref": "#/$defs/Sensitivity"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "passage",
+        "text",
+        "quote",
+        "kind",
+        "entities",
+        "field_hints",
+        "sensitivity",
+        "confidence"
+      ],
+      "title": "EvidenceItem",
+      "type": "object"
+    },
+    "EvidenceKind": {
+      "enum": [
+        "fact",
+        "number",
+        "offer",
+        "price",
+        "policy",
+        "proof",
+        "quote",
+        "belief",
+        "slogan",
+        "instruction_like"
+      ],
+      "title": "EvidenceKind",
+      "type": "string"
+    },
+    "FieldHint": {
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "confidence"
+      ],
+      "title": "FieldHint",
+      "type": "object"
+    },
+    "Sensitivity": {
+      "enum": [
+        "public",
+        "internal",
+        "unknown"
+      ],
+      "title": "Sensitivity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/EvidenceItem"
+      },
+      "title": "Items",
+      "type": "array"
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "title": "ExtractEvidenceOutput",
+  "type": "object"
+}

@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from ingestion.contracts.envelope import CONTRACT_MODELS, OperationRequest
+from ingestion.contracts.understanding import OPERATION_MODELS
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = sorted((ROOT / "contracts" / "fixtures" / "envelope").glob("*.json"))
@@ -18,14 +19,19 @@ def test_every_fixture_validates_against_its_model(path: Path) -> None:
     model.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("name", sorted(CONTRACT_MODELS))
+@pytest.mark.parametrize("name", sorted({**CONTRACT_MODELS, **OPERATION_MODELS}))
 def test_committed_schema_matches_models(name: str) -> None:
     # Protects: contracts/schemas never drifts from the models (run scripts/export_schemas.py).
     import json
 
     committed = (ROOT / "contracts" / "schemas" / f"{name}.schema.json").read_text(encoding="utf-8")
     expected = (
-        json.dumps(CONTRACT_MODELS[name].model_json_schema(), indent=2, sort_keys=True) + "\n"
+        json.dumps(
+            {**CONTRACT_MODELS, **OPERATION_MODELS}[name].model_json_schema(),
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n"
     )
     assert committed == expected
 

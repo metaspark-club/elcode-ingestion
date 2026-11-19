@@ -1,0 +1,1 @@
+{"id": "ingest.source_classifier", "version": "1.0.0", "description": "A1: classify a document and say which package sections it may inform", "variables": ["source", "field_prefixes"], "untrusted": ["source"]}
