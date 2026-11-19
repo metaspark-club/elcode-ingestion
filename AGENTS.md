@@ -32,7 +32,7 @@ The ingestion and intelligence-pipeline AI service of ELCODE Marketing Intellige
 
 ## Stack and commands
 
-Python 3.12 · uv · FastAPI · Pydantic v2 · pytest · ruff · mypy --strict (final choices in the Wayfinder decisions)
+Python 3.12 · uv · FastAPI · Pydantic v2 · LangGraph (only inside operations that truly branch or loop, e.g. suggest_answers; simple operations stay plain functions) · pytest · ruff · mypy --strict
 
 ```bash
 uv sync                      # install
