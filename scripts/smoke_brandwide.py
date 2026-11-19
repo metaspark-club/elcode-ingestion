@@ -88,7 +88,9 @@ show(
     run(
         "generate_questions",
         {
-            "brand_summary": "Nile Soap Co. sells handmade olive oil soap in Cairo to women 25 to 45.",
+            "brand_summary": (
+                "Nile Soap Co. sells handmade olive oil soap in Cairo to women 25 to 45."
+            ),
             "gaps": [
                 {
                     "rank": 1,
@@ -124,7 +126,9 @@ show(
                     "answer_id": "a1",
                     "field_key": "p.offer.oneliner",
                     "question": "What do you sell in one sentence?",
-                    "answer_text": "We sell the best handmade soap in Egypt. Over 5000 customers love it.",
+                    "answer_text": (
+                        "We sell the best handmade soap in Egypt. Over 5000 customers love it."
+                    ),
                 },
                 {
                     "answer_id": "a2",
