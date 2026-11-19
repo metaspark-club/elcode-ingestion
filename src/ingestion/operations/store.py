@@ -1,6 +1,7 @@
 """Port for operation records and their lifecycle."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Protocol
 
 from ingestion.contracts.envelope import (
@@ -22,6 +23,8 @@ class OperationRecord:
     cancel_requested: bool = False
     result: OperationResult | None = None
     error: OperationError | None = None
+    claimed_at: datetime | None = None
+    attempts: int = 0
 
 
 class RequestIdConflictError(Exception):
@@ -40,6 +43,10 @@ class OperationStore(Protocol):
     async def get(self, operation_id: str) -> OperationRecord | None: ...
 
     async def claim_next(self) -> OperationRecord | None: ...
+
+    async def requeue_stale(
+        self, max_age_seconds: float, max_attempts: int, now: datetime | None = None
+    ) -> int: ...
 
     async def complete(
         self, operation_id: str, output: dict[str, Any], provenance: Provenance

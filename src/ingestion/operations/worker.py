@@ -1,6 +1,7 @@
 """Claim and execute queued operations."""
 
 import asyncio
+import logging
 
 from ingestion.contracts.envelope import ErrorCode, OperationError
 from ingestion.operations.context import OperationCancelledError, OperationContext
@@ -14,11 +15,13 @@ class OperationWorker:
     def __init__(self, store: OperationStore, registry: OperationRegistry) -> None:
         self.store = store
         self.registry = registry
+        self._operation_id: str | None = None
 
     async def run_once(self) -> bool:
         record = await self.store.claim_next()
         if record is None:
             return False
+        self._operation_id = record.operation_id
         request = record.request
         context = OperationContext(
             operation_id=record.operation_id,
@@ -48,14 +51,43 @@ class OperationWorker:
                 record.operation_id,
                 OperationError(code=ErrorCode.CANCELLED, retryable=False, message="cancelled"),
             )
-        except Exception:
+        except Exception as exc:
+            logging.getLogger("ingestion.worker").exception(
+                "worker error %s operation_id=%s",
+                type(exc).__name__,
+                record.operation_id,
+                exc_info=False,
+            )
             await self.store.fail(
                 record.operation_id,
                 OperationError(code=ErrorCode.INTERNAL, retryable=False, message="internal error"),
             )
         return True
 
-    async def run_forever(self, poll_interval: float = 0.2) -> None:
+    async def run_forever(
+        self,
+        poll_interval: float = 0.2,
+        recovery_interval: float = 30.0,
+        stale_seconds: float = 900,
+        max_attempts: int = 3,
+    ) -> None:
+        loop = asyncio.get_running_loop()
+        next_recovery = 0.0
         while True:
-            if not await self.run_once():
+            self._operation_id = None
+            try:
+                if loop.time() >= next_recovery:
+                    await self.store.requeue_stale(stale_seconds, max_attempts)
+                    next_recovery = loop.time() + recovery_interval
+                if not await self.run_once():
+                    await asyncio.sleep(poll_interval)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logging.getLogger("ingestion.worker").exception(
+                    "worker error %s operation_id=%s",
+                    type(exc).__name__,
+                    self._operation_id,
+                    exc_info=False,
+                )
                 await asyncio.sleep(poll_interval)

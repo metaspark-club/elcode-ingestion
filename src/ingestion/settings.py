@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     service_secret: SecretStr | None = None
     database_url: str | None = None
     store_backend: Literal["memory", "postgres"] = "memory"
+    operation_stale_seconds: int = 900
+    operation_max_attempts: int = 3
+    worker_recovery_interval_seconds: float = 30.0
     model_base_url: str | None = None
     model_name: str = "fake"
     model_api_key: SecretStr | None = None

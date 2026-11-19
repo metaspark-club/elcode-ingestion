@@ -1,6 +1,7 @@
 """Postgres operation store and transactional FIFO job queue."""
 
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -11,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from ingestion.contracts.envelope import (
+    ErrorCode,
     OperationError,
     OperationRequest,
     OperationResult,
@@ -33,6 +35,8 @@ def _record(row: RowMapping) -> OperationRecord:
         cancel_requested=row["cancel_requested"],
         result=OperationResult.model_validate(row["result"]) if row["result"] is not None else None,
         error=OperationError.model_validate(row["error"]) if row["error"] is not None else None,
+        claimed_at=row["claimed_at"],
+        attempts=row["attempts"],
     )
 
 
@@ -117,8 +121,57 @@ class PostgresOperationStore:
             if row is None:
                 return None
             return await self._update(
-                conn, row["operation_id"], status=OperationStatus.RUNNING.value
+                conn,
+                row["operation_id"],
+                status=OperationStatus.RUNNING.value,
+                claimed_at=datetime.now(UTC),
+                attempts=row["attempts"] + 1,
             )
+
+    async def requeue_stale(
+        self, max_age_seconds: float, max_attempts: int, now: datetime | None = None
+    ) -> int:
+        cutoff = (now or datetime.now(UTC)) - timedelta(seconds=max_age_seconds)
+        async with self._engine.begin() as conn:
+            rows = (
+                (
+                    await conn.execute(
+                        select(operations)
+                        .where(
+                            operations.c.status == OperationStatus.RUNNING.value,
+                            operations.c.claimed_at < cutoff,
+                        )
+                        .with_for_update(skip_locked=True)
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            for row in rows:
+                if row["cancel_requested"]:
+                    values: dict[str, Any] = {
+                        "status": OperationStatus.CANCELLED.value,
+                        "result": None,
+                    }
+                elif row["attempts"] < max_attempts:
+                    values = {"status": OperationStatus.QUEUED.value}
+                else:
+                    values = {
+                        "status": OperationStatus.FAILED.value,
+                        "error": OperationError(
+                            code=ErrorCode.TIMEOUT, retryable=True, message="worker lost"
+                        ).model_dump(mode="json"),
+                    }
+                await conn.execute(
+                    update(operations)
+                    .where(
+                        operations.c.operation_id == row["operation_id"],
+                        operations.c.status == OperationStatus.RUNNING.value,
+                        operations.c.claimed_at < cutoff,
+                    )
+                    .values(claimed_at=None, **values)
+                )
+            return len(rows)
 
     async def _locked(self, conn: AsyncConnection, operation_id: str) -> OperationRecord | None:
         row = (

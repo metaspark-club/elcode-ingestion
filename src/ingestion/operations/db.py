@@ -1,6 +1,17 @@
 """Database schema and engine for durable operation records."""
 
-from sqlalchemy import BigInteger, Boolean, Column, DateTime, MetaData, Table, Text, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Column,
+    DateTime,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
@@ -19,6 +30,8 @@ operations = Table(
     Column("request", JSONB, nullable=False),
     Column("result", JSONB, nullable=True),
     Column("error", JSONB, nullable=True),
+    Column("claimed_at", DateTime(timezone=True), nullable=True),
+    Column("attempts", Integer, nullable=False, server_default="0"),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
 
@@ -35,3 +48,18 @@ def build_engine(settings: Settings) -> AsyncEngine:
 async def create_schema(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         await connection.run_sync(metadata.create_all)
+        await connection.execute(
+            text("ALTER TABLE operations ADD COLUMN IF NOT EXISTS claimed_at timestamptz")
+        )
+        await connection.execute(
+            text(
+                "ALTER TABLE operations ADD COLUMN IF NOT EXISTS "
+                "attempts integer NOT NULL DEFAULT 0"
+            )
+        )
+        await connection.execute(
+            text(
+                "UPDATE operations SET claimed_at = created_at, attempts = 1 "
+                "WHERE status = 'running' AND claimed_at IS NULL"
+            )
+        )

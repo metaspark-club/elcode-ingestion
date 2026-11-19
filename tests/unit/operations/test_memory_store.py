@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable, Coroutine
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -139,3 +140,62 @@ async def cancel_unknown() -> None:
 def test_operation_store_scenarios(scenario: Callable[[], Coroutine[Any, Any, None]]) -> None:
     """Protect architecture §7 idempotency, FIFO, and cancellation rules."""
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("name", ["retry", "exhausted", "fresh", "cancel", "other"])
+def test_recovery(name: str) -> None:
+    """Protect #58 bounded recovery and cancellation."""
+
+    async def run() -> None:
+        store = InMemoryOperationStore()
+        first, _ = await store.create(request())
+        if name == "other":
+            await store.claim_next()
+            await store.complete(first.operation_id, {}, provenance())
+            failed, _ = await store.create(request("failed"))
+            await store.claim_next()
+            await store.fail(
+                failed.operation_id,
+                OperationError(code=ErrorCode.INTERNAL, retryable=False, message="failed"),
+            )
+            queued, _ = await store.create(request("queued"))
+            assert await store.requeue_stale(0, 3) == 0
+            for record, status in (
+                (queued, OperationStatus.QUEUED),
+                (failed, OperationStatus.FAILED),
+                (first, OperationStatus.SUCCEEDED),
+            ):
+                current = await store.get(record.operation_id)
+                assert current is not None and current.status == status
+            return
+        claimed = await store.claim_next()
+        assert claimed is not None and claimed.claimed_at is not None
+        now = claimed.claimed_at + timedelta(seconds=100)
+        if name == "exhausted":
+            for _ in range(2):
+                assert await store.requeue_stale(10, 3, now) == 1
+                claimed = await store.claim_next()
+                assert claimed is not None and claimed.claimed_at is not None
+                now = claimed.claimed_at + timedelta(seconds=100)
+        if name == "cancel":
+            await store.request_cancel(first.operation_id)
+        assert await store.requeue_stale(1000 if name == "fresh" else 10, 3, now) == (
+            0 if name == "fresh" else 1
+        )
+        result = await store.get(first.operation_id)
+        assert result is not None
+        if name == "retry":
+            assert result.status == OperationStatus.QUEUED and result.claimed_at is None
+            claimed = await store.claim_next()
+            assert claimed is not None and claimed.attempts == 2
+        elif name == "exhausted":
+            assert result.status == OperationStatus.FAILED
+            assert result.error == OperationError(
+                code=ErrorCode.TIMEOUT, retryable=True, message="worker lost"
+            )
+        elif name == "cancel":
+            assert result.status == OperationStatus.CANCELLED and result.result is None
+        else:
+            assert result.status == OperationStatus.RUNNING
+
+    asyncio.run(run())

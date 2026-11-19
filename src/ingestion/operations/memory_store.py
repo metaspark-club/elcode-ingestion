@@ -4,10 +4,12 @@ import asyncio
 from collections import deque
 from collections.abc import Callable
 from copy import deepcopy
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
 from ingestion.contracts.envelope import (
+    ErrorCode,
     OperationError,
     OperationRequest,
     OperationResult,
@@ -60,8 +62,38 @@ class InMemoryOperationStore:
                 record = self._records[self._queue.popleft()]
                 if record.status == OperationStatus.QUEUED:
                     record.status = OperationStatus.RUNNING
+                    record.claimed_at = datetime.now(UTC)
+                    record.attempts += 1
                     return deepcopy(record)
             return None
+
+    async def requeue_stale(
+        self, max_age_seconds: float, max_attempts: int, now: datetime | None = None
+    ) -> int:
+        cutoff = (now or datetime.now(UTC)) - timedelta(seconds=max_age_seconds)
+        touched = 0
+        async with self._lock:
+            for record in self._records.values():
+                if (
+                    record.status != OperationStatus.RUNNING
+                    or record.claimed_at is None
+                    or record.claimed_at >= cutoff
+                ):
+                    continue
+                touched += 1
+                record.claimed_at = None
+                if record.cancel_requested:
+                    record.status = OperationStatus.CANCELLED
+                    record.result = None
+                elif record.attempts < max_attempts:
+                    record.status = OperationStatus.QUEUED
+                    self._queue.append(record.operation_id)
+                else:
+                    record.status = OperationStatus.FAILED
+                    record.error = OperationError(
+                        code=ErrorCode.TIMEOUT, retryable=True, message="worker lost"
+                    )
+        return touched
 
     def _running(self, operation_id: str) -> OperationRecord:
         record = self._records.get(operation_id)
