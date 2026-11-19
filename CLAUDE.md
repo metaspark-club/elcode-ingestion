@@ -86,3 +86,6 @@ Run `bash scripts/gates.sh` in the worktree (or have a Haiku subagent run it and
 - **Orchestrator-owned files:** `contracts/**`, prompt files in `src/ingestion/prompts/`, `AGENTS.md`, `CLAUDE.md`, `docs/agents/**`. Workers touch them only when the work order says so.
 - **Decision changes** are a new or reopened wayfinder ticket under the map, never a silent code change.
 - **Teammates.** For anything that needs Abdelrahman, Makrious or the infra owner, draft the message or PR and ask the user before posting anything to their repos.
+
+## Integration branch (P1-P2 build, 2026-11-19)
+P1 and P2 were built unattended on the integration branch `dev/p1-p2`: each task's PR was reviewed by the orchestrator and squash-merged into that branch (not `main`). Mina merges `dev/p1-p2` into `main` when she has reviewed it. Normal rule resumes afterwards: never merge into `main`.
