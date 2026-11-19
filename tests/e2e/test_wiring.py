@@ -37,5 +37,9 @@ def test_default_registry() -> None:
         service_secret=SecretStr("secret"),
     )
     assert create_app(configured, start_worker=False).state.registry.types() == set(OperationType)
+    model_only = Settings(model_base_url="https://model.invalid", embedding_base_url=None)
+    assert create_app(model_only, start_worker=False).state.registry.types() == set(
+        OperationType
+    ) - {OperationType.EMBED_TEXTS}
     unconfigured = Settings(model_base_url=None, embedding_base_url=None)
     assert create_app(unconfigured, start_worker=False).state.registry.types() == set()

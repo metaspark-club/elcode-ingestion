@@ -34,7 +34,7 @@ def build_registry(
     *,
     model: ModelPort,
     vision: VisionModelPort,
-    embedder: EmbeddingPort,
+    embedder: EmbeddingPort | None,
     files: FilePort,
     prompts: PromptRegistry,
     settings: Settings,
@@ -55,10 +55,11 @@ def build_registry(
         OperationType.DESCRIBE_PHOTO,
         make_describe_handler(vision, files, prompts, max_image_bytes=settings.max_file_bytes),
     )
-    registry.register(
-        OperationType.EMBED_TEXTS,
-        make_embed_texts_handler(embedder, expected_dimensions=settings.embedding_dimensions),
-    )
+    if embedder is not None:
+        registry.register(
+            OperationType.EMBED_TEXTS,
+            make_embed_texts_handler(embedder, expected_dimensions=settings.embedding_dimensions),
+        )
     registry.register(OperationType.DETECT_CONFLICTS, make_conflicts_handler(model, prompts))
     registry.register(OperationType.GENERATE_QUESTIONS, make_questions_handler(model, prompts))
     registry.register(OperationType.ANALYSE_ANSWERS, make_analyse_handler(model, prompts))
@@ -67,7 +68,7 @@ def build_registry(
 
 
 def build_default_registry(settings: Settings) -> OperationRegistry | None:
-    if not settings.model_base_url or not settings.embedding_base_url:
+    if not settings.model_base_url:
         return None
     model = OpenAICompatModel(
         base_url=settings.model_base_url,
@@ -77,14 +78,18 @@ def build_default_registry(settings: Settings) -> OperationRegistry | None:
         timeout=settings.model_timeout_seconds,
         json_mode=settings.model_json_mode,
     )
-    embedder = HttpEmbedding(
-        base_url=settings.embedding_base_url,
-        model=settings.embedding_model,
-        dimensions=settings.embedding_dimensions,
-        model_version=settings.embedding_model_version,
-        api_key=settings.embedding_api_key.get_secret_value()
-        if settings.embedding_api_key
-        else None,
+    embedder = (
+        HttpEmbedding(
+            base_url=settings.embedding_base_url,
+            model=settings.embedding_model,
+            dimensions=settings.embedding_dimensions,
+            model_version=settings.embedding_model_version,
+            api_key=settings.embedding_api_key.get_secret_value()
+            if settings.embedding_api_key
+            else None,
+        )
+        if settings.embedding_base_url
+        else None
     )
     files = HttpFilePort(
         settings.file_allowed_hosts,
