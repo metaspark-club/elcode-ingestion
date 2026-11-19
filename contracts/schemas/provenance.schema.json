@@ -1,0 +1,72 @@
+{
+  "$defs": {
+    "OperationType": {
+      "enum": [
+        "parse_document",
+        "screen_passages",
+        "classify_source",
+        "extract_evidence",
+        "describe_photo",
+        "embed_texts",
+        "detect_conflicts",
+        "generate_questions",
+        "analyse_answers",
+        "suggest_answers"
+      ],
+      "title": "OperationType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Which code, prompt and model produced a result (AGENTS.md rule 6).",
+  "properties": {
+    "implementation": {
+      "description": "prompt_id@semver for model operations, parser.<format>@semver for parsers.",
+      "title": "Implementation",
+      "type": "string"
+    },
+    "input_hash": {
+      "title": "Input Hash",
+      "type": "string"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model"
+    },
+    "model_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Version"
+    },
+    "operation_type": {
+      "$ref": "#/$defs/OperationType"
+    },
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "operation_type",
+    "implementation",
+    "schema_version",
+    "input_hash"
+  ],
+  "title": "Provenance",
+  "type": "object"
+}

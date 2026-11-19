@@ -1,0 +1,69 @@
+{
+  "$defs": {
+    "Suggestion": {
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "minLength": 1,
+          "title": "Answer",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "field_key": {
+          "title": "Field Key",
+          "type": "string"
+        },
+        "rationale": {
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "supporting_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Supporting Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "field_key",
+        "answer",
+        "confidence",
+        "supporting_ids",
+        "rationale"
+      ],
+      "title": "Suggestion",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "suggestions": {
+      "items": {
+        "$ref": "#/$defs/Suggestion"
+      },
+      "title": "Suggestions",
+      "type": "array"
+    },
+    "unanswerable": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unanswerable",
+      "type": "array"
+    }
+  },
+  "required": [
+    "suggestions",
+    "unanswerable"
+  ],
+  "title": "SuggestAnswersOutput",
+  "type": "object"
+}

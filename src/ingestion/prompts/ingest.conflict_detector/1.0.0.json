@@ -1,0 +1,1 @@
+{"id": "ingest.conflict_detector", "version": "1.0.0", "description": "conflict_detector", "variables": ["source"], "untrusted": ["source"]}

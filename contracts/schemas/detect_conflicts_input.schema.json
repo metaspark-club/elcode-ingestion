@@ -1,0 +1,85 @@
+{
+  "$defs": {
+    "Cluster": {
+      "additionalProperties": false,
+      "properties": {
+        "cluster_id": {
+          "minLength": 1,
+          "title": "Cluster Id",
+          "type": "string"
+        },
+        "statements": {
+          "items": {
+            "$ref": "#/$defs/Statement"
+          },
+          "maxItems": 8,
+          "minItems": 2,
+          "title": "Statements",
+          "type": "array"
+        }
+      },
+      "required": [
+        "cluster_id",
+        "statements"
+      ],
+      "title": "Cluster",
+      "type": "object"
+    },
+    "Statement": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Date"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "source"
+      ],
+      "title": "Statement",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "clusters": {
+      "items": {
+        "$ref": "#/$defs/Cluster"
+      },
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Clusters",
+      "type": "array"
+    }
+  },
+  "required": [
+    "clusters"
+  ],
+  "title": "DetectConflictsInput",
+  "type": "object"
+}

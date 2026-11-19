@@ -1,0 +1,10 @@
+{
+  "operation_id": "op-1",
+  "request_id": "job-1:parse:0:1",
+  "operation_type": "parse_document",
+  "snapshot_id": "snap-1",
+  "input_hash": "sha256:aaaa",
+  "status": "queued",
+  "cancel_requested": false,
+  "error": null
+}

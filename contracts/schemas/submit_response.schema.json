@@ -1,0 +1,31 @@
+{
+  "$defs": {
+    "OperationStatus": {
+      "enum": [
+        "queued",
+        "running",
+        "succeeded",
+        "failed",
+        "cancelled"
+      ],
+      "title": "OperationStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "operation_id": {
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/OperationStatus"
+    }
+  },
+  "required": [
+    "operation_id",
+    "status"
+  ],
+  "title": "SubmitResponse",
+  "type": "object"
+}

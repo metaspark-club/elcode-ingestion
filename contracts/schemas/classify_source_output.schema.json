@@ -1,0 +1,99 @@
+{
+  "$defs": {
+    "DocumentType": {
+      "enum": [
+        "brand_guidelines",
+        "pitch_deck",
+        "website_copy",
+        "past_social_posts",
+        "analytics_export",
+        "customer_feedback",
+        "competitor_material",
+        "research_report",
+        "pricing",
+        "legal_compliance",
+        "internal_notes",
+        "other"
+      ],
+      "title": "DocumentType",
+      "type": "string"
+    },
+    "SectionHint": {
+      "additionalProperties": false,
+      "properties": {
+        "field_prefix": {
+          "title": "Field Prefix",
+          "type": "string"
+        },
+        "relevance": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Relevance",
+          "type": "number"
+        }
+      },
+      "required": [
+        "field_prefix",
+        "relevance"
+      ],
+      "title": "SectionHint",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "contains_instruction_like_text": {
+      "title": "Contains Instruction Like Text",
+      "type": "boolean"
+    },
+    "document_type": {
+      "$ref": "#/$defs/DocumentType"
+    },
+    "language": {
+      "enum": [
+        "en",
+        "other"
+      ],
+      "title": "Language",
+      "type": "string"
+    },
+    "language_supported": {
+      "title": "Language Supported",
+      "type": "boolean"
+    },
+    "notes": {
+      "maxLength": 200,
+      "title": "Notes",
+      "type": "string"
+    },
+    "quality": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Quality",
+      "type": "number"
+    },
+    "readable": {
+      "title": "Readable",
+      "type": "boolean"
+    },
+    "section_hints": {
+      "items": {
+        "$ref": "#/$defs/SectionHint"
+      },
+      "title": "Section Hints",
+      "type": "array"
+    }
+  },
+  "required": [
+    "document_type",
+    "language",
+    "language_supported",
+    "readable",
+    "quality",
+    "section_hints",
+    "contains_instruction_like_text",
+    "notes"
+  ],
+  "title": "ClassifySourceOutput",
+  "type": "object"
+}

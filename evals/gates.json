@@ -1,0 +1,15 @@
+{
+  "injection": {
+    "recall": {"min": 0.95},
+    "false_positive_rate": {"max": 0.02}
+  },
+  "classify": {
+    "type_accuracy": {"min": 0.85, "placeholder": true},
+    "unsupported_flag_rate": {"min": 0.95, "placeholder": true}
+  },
+  "extract": {
+    "precision": {"min": 0.9},
+    "recall": {"min": 0.8},
+    "quote_validity": {"min": 1.0}
+  }
+}

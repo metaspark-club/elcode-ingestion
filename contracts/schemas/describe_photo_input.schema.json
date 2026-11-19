@@ -1,0 +1,66 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "caption": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Caption"
+    },
+    "file_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "File Name"
+    },
+    "file_ref": {
+      "description": "Opaque reference the FilePort can read.",
+      "minLength": 1,
+      "title": "File Ref",
+      "type": "string"
+    },
+    "media_type": {
+      "enum": [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ],
+      "title": "Media Type",
+      "type": "string"
+    },
+    "mood_words": {
+      "description": "Brand vocabulary only.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Mood Words",
+      "type": "array"
+    },
+    "pillar_names": {
+      "description": "Brand vocabulary only.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Pillar Names",
+      "type": "array"
+    }
+  },
+  "required": [
+    "file_ref",
+    "media_type"
+  ],
+  "title": "DescribePhotoInput",
+  "type": "object"
+}

@@ -1,0 +1,1332 @@
+[
+  {
+    "key": "p.approval",
+    "label": "Who normally approves posts?",
+    "section": "profile",
+    "tier": "P",
+    "input": "short"
+  },
+  {
+    "key": "p.channels[]",
+    "label": "Which accounts do you publish on? Platform, handle or URL, language, goal, how often.",
+    "section": "profile",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "p.constraints.competitor_policy",
+    "label": "May we mention competitors by name?",
+    "section": "profile",
+    "tier": "B",
+    "input": "select"
+  },
+  {
+    "key": "p.constraints.legal",
+    "label": "Are there claims you must never make, or disclaimers you must always include?",
+    "section": "profile",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "p.constraints.people_privacy",
+    "label": "Can we publish photos of people? Do you have consent?",
+    "section": "profile",
+    "tier": "B",
+    "input": "select + long"
+  },
+  {
+    "key": "p.constraints.sensitive",
+    "label": "Topics we should avoid or handle with care (politics, religion, health, pricing, competitors, clients)?",
+    "section": "profile",
+    "tier": "B",
+    "input": "multi + long"
+  },
+  {
+    "key": "p.existing_identity",
+    "label": "Do you already have brand guidelines, a logo and fonts?",
+    "section": "profile",
+    "tier": "C",
+    "input": "select + file"
+  },
+  {
+    "key": "p.geo",
+    "label": "Where are you based, and where do you serve customers?",
+    "section": "profile",
+    "tier": "C",
+    "input": "multi"
+  },
+  {
+    "key": "p.languages",
+    "label": "Which language do you publish in? (English only in release 1; more languages will be added later.)",
+    "section": "profile",
+    "tier": "C",
+    "input": "select (fixed: English)"
+  },
+  {
+    "key": "p.links",
+    "label": "Website and other links we should know about",
+    "section": "profile",
+    "tier": "B",
+    "input": "url list"
+  },
+  {
+    "key": "p.model",
+    "label": "How does the business earn money?",
+    "section": "profile",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "p.name.display",
+    "label": "What is your brand called?",
+    "section": "profile",
+    "tier": "C",
+    "input": "short"
+  },
+  {
+    "key": "p.name.glossary",
+    "label": "Do you have named products, characters, programmes or roles we should know? For each: name, what it is, how to write it.",
+    "section": "profile",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "p.name.variants",
+    "label": "Do people write your name in other ways? Which spellings are correct, and which must we never use?",
+    "section": "profile",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "p.offer.items[]",
+    "label": "List what you offer: name, short description, status (live, beta, planned), whether prices are public, link.",
+    "section": "profile",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "p.offer.oneliner",
+    "label": "In one sentence, what do you do and for whom?",
+    "section": "profile",
+    "tier": "C",
+    "input": "short"
+  },
+  {
+    "key": "p.origin_story",
+    "label": "How did it start?",
+    "section": "profile",
+    "tier": "P",
+    "input": "long"
+  },
+  {
+    "key": "p.proof.items[]",
+    "label": "What can you honestly say in public? (numbers, results, clients you can name, awards, testimonials, partnerships). For each: statement, where it comes from, may we publish it?",
+    "section": "profile",
+    "tier": "C (min 3)",
+    "input": "list"
+  },
+  {
+    "key": "p.purpose",
+    "label": "Why does this business exist beyond making money?",
+    "section": "profile",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "p.stage",
+    "label": "What stage is the business at?",
+    "section": "profile",
+    "tier": "B",
+    "input": "select"
+  },
+  {
+    "key": "p.values[]",
+    "label": "Name 3–5 values. For each: what it means, and one thing you do that proves it.",
+    "section": "profile",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "p.vision",
+    "label": "What changes in the world if you succeed?",
+    "section": "profile",
+    "tier": "P",
+    "input": "long"
+  },
+  {
+    "key": "s1.admired[]",
+    "label": "Brands you admire (any industry) and what you admire about them",
+    "section": "market",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s1.alternatives[]",
+    "label": "What do customers do instead of buying from anyone, including doing nothing or doing it themselves?",
+    "section": "market",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s1.avoid_resemble[]",
+    "label": "Brands or styles you do not want to resemble",
+    "section": "market",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s1.category.adjacent",
+    "label": "Which neighbouring categories do you overlap with?",
+    "section": "market",
+    "tier": "B",
+    "input": "multi"
+  },
+  {
+    "key": "s1.category.name",
+    "label": "What market or category would a customer say you belong to?",
+    "section": "market",
+    "tier": "C",
+    "input": "short"
+  },
+  {
+    "key": "s1.competitors[]",
+    "label": "Who do customers compare you with? Add at least three.",
+    "section": "market",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s1.competitors[].audience",
+    "label": "Who do they target?",
+    "section": "market",
+    "tier": "B",
+    "input": "short"
+  },
+  {
+    "key": "s1.competitors[].content_style",
+    "label": "What do they post, how often, which formats?",
+    "section": "market",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s1.competitors[].evidence",
+    "label": "Files, screenshots or notes, and the date you saw them",
+    "section": "market",
+    "tier": "B",
+    "input": "file / long / date"
+  },
+  {
+    "key": "s1.competitors[].name",
+    "label": "Name",
+    "section": "market",
+    "tier": "C",
+    "input": "short"
+  },
+  {
+    "key": "s1.competitors[].offer",
+    "label": "What do they sell?",
+    "section": "market",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s1.competitors[].positioning_line",
+    "label": "How do they describe themselves (slogan, headline)?",
+    "section": "market",
+    "tier": "B",
+    "input": "short"
+  },
+  {
+    "key": "s1.competitors[].price_tier",
+    "label": "Budget, mid, premium, or unknown",
+    "section": "market",
+    "tier": "B",
+    "input": "select"
+  },
+  {
+    "key": "s1.competitors[].strengths",
+    "label": "What are they good at?",
+    "section": "market",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s1.competitors[].tone",
+    "label": "How do they sound?",
+    "section": "market",
+    "tier": "B",
+    "input": "multi + short"
+  },
+  {
+    "key": "s1.competitors[].type",
+    "label": "Direct, indirect, or alternative way of solving the problem",
+    "section": "market",
+    "tier": "C",
+    "input": "select"
+  },
+  {
+    "key": "s1.competitors[].url",
+    "label": "Website or profile link (stored, not crawled)",
+    "section": "market",
+    "tier": "B",
+    "input": "url"
+  },
+  {
+    "key": "s1.competitors[].visual_style",
+    "label": "How do they look (colour, imagery, layout)?",
+    "section": "market",
+    "tier": "P",
+    "input": "long"
+  },
+  {
+    "key": "s1.competitors[].weaknesses",
+    "label": "Where do they fall short, in your customers' words?",
+    "section": "market",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s1.customer_compare",
+    "label": "Which competitor do you lose customers to, and why?",
+    "section": "market",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s1.customer_research.files",
+    "label": "Upload surveys, interview notes, reviews, support questions, analytics",
+    "section": "market",
+    "tier": "B",
+    "input": "file"
+  },
+  {
+    "key": "s1.market.regulation",
+    "label": "Rules or regulations affecting what you can offer or say",
+    "section": "market",
+    "tier": "P",
+    "input": "long"
+  },
+  {
+    "key": "s1.market.seasonality",
+    "label": "When is demand high or low?",
+    "section": "market",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s1.market.size",
+    "label": "Any market-size figure you trust, with its source",
+    "section": "market",
+    "tier": "P",
+    "input": "short + file"
+  },
+  {
+    "key": "s1.market.trends[]",
+    "label": "Trends changing your market (customer behaviour, technology, rules)",
+    "section": "market",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s1.own_performance",
+    "label": "Which past posts or campaigns worked best, and which flopped? Upload analytics if you have it.",
+    "section": "market",
+    "tier": "B",
+    "input": "file + long"
+  },
+  {
+    "key": "s1.research_limits",
+    "label": "What have you not researched? Which period and regions do the sources cover?",
+    "section": "market",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "s1.social_listening",
+    "label": "Paste common comments, questions or DMs you receive",
+    "section": "market",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s1.sources[]",
+    "label": "Source list (name, type, date, trust level)",
+    "section": "market",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s2.assumptions[]",
+    "label": "Assumptions the strategy depends on",
+    "section": "summary",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s2.beliefs",
+    "label": "What do you already believe about your market and customers?",
+    "section": "summary",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s2.central_insight",
+    "label": "The one observation your brand strategy rests on",
+    "section": "summary",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "s2.findings[]",
+    "label": "Findings, each with evidence references",
+    "section": "summary",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s2.gaps[]",
+    "label": "Missing information that limits confidence",
+    "section": "summary",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s2.hypotheses[]",
+    "label": "Statement, status (untested, supported, refuted), evidence, how to test",
+    "section": "summary",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s2.opportunities[]",
+    "label": "Opportunities, each linked to a finding",
+    "section": "summary",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s2.risks[]",
+    "label": "Risks, each linked to a finding",
+    "section": "summary",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s2.surprises",
+    "label": "What has surprised you about customers or competitors?",
+    "section": "summary",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s2.worries",
+    "label": "What worries you most about the next 12 months?",
+    "section": "summary",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "s3.segments[].alternatives_used",
+    "label": "What do they use or do now instead?",
+    "section": "audience",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s3.segments[].awareness",
+    "label": "Do they know they have the problem? Do they know you exist?",
+    "section": "audience",
+    "tier": "P",
+    "input": "select"
+  },
+  {
+    "key": "s3.segments[].channels",
+    "label": "Where do they spend time online? Which content do they respond to?",
+    "section": "audience",
+    "tier": "B",
+    "input": "multi + long"
+  },
+  {
+    "key": "s3.segments[].decision",
+    "label": "Who decides, how long does it take, how price-sensitive are they?",
+    "section": "audience",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s3.segments[].demographics",
+    "label": "Age range, location, language, budget band (only what matters)",
+    "section": "audience",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s3.segments[].description",
+    "label": "Describe one typical person or organisation in this group",
+    "section": "audience",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "s3.segments[].desired_action",
+    "label": "What is the one thing you want them to do after seeing a post?",
+    "section": "audience",
+    "tier": "C",
+    "input": "select + short"
+  },
+  {
+    "key": "s3.segments[].disqualifiers",
+    "label": "Who is not a fit for this offer?",
+    "section": "audience",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s3.segments[].evidence[]",
+    "label": "Evidence references for the statements above",
+    "section": "audience",
+    "tier": "C",
+    "input": "refs"
+  },
+  {
+    "key": "s3.segments[].firmographics",
+    "label": "For businesses: industry, size, who decides (role)",
+    "section": "audience",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s3.segments[].jobs.emotional",
+    "label": "How do they want to feel?",
+    "section": "audience",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s3.segments[].jobs.functional",
+    "label": "What are they trying to get done?",
+    "section": "audience",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "s3.segments[].jobs.social",
+    "label": "How do they want to be seen by others?",
+    "section": "audience",
+    "tier": "P",
+    "input": "long"
+  },
+  {
+    "key": "s3.segments[].language_pref",
+    "label": "What formality and reading level do they expect?",
+    "section": "audience",
+    "tier": "B",
+    "input": "select"
+  },
+  {
+    "key": "s3.segments[].motivations",
+    "label": "What would make them act?",
+    "section": "audience",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "s3.segments[].name",
+    "label": "What do you call this group?",
+    "section": "audience",
+    "tier": "C",
+    "input": "short"
+  },
+  {
+    "key": "s3.segments[].needs",
+    "label": "What do they need from a provider?",
+    "section": "audience",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "s3.segments[].objections",
+    "label": "What makes them hesitate or say no?",
+    "section": "audience",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s3.segments[].pains",
+    "label": "What frustrates them today?",
+    "section": "audience",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "s3.segments[].priority",
+    "label": "Rank: how important is this group right now?",
+    "section": "audience",
+    "tier": "C",
+    "input": "number"
+  },
+  {
+    "key": "s3.segments[].proof_needed",
+    "label": "What proof would convince them (case study, price, guarantee, demo)?",
+    "section": "audience",
+    "tier": "B",
+    "input": "multi"
+  },
+  {
+    "key": "s3.segments[].triggers",
+    "label": "What happens just before they start looking?",
+    "section": "audience",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s3.segments[].type",
+    "label": "Business customers, individual customers, talent or collaborators, partners, other",
+    "section": "audience",
+    "tier": "C",
+    "input": "select"
+  },
+  {
+    "key": "s3.segments[].voc.phrases[]",
+    "label": "Exact phrases customers use about their problem or about you, with where you heard them",
+    "section": "audience",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s4.competitive_framing",
+    "label": "May we compare ourselves to alternatives? How?",
+    "section": "goals",
+    "tier": "B",
+    "input": "select + long"
+  },
+  {
+    "key": "s4.ctas[]",
+    "label": "Calls to action: wording, primary or secondary, destination (link, phone, DM, form), which audience",
+    "section": "goals",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s4.differentiators[]",
+    "label": "What do you do that competitors don't, or do differently?",
+    "section": "goals",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s4.goals.business[]",
+    "label": "What must the business achieve in the next 6–12 months?",
+    "section": "goals",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s4.key_messages[]",
+    "label": "3–5 messages: message, supporting sentence, audience, linked proof",
+    "section": "goals",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s4.kpi.channel[]",
+    "label": "KPI per channel (reach, saves, clicks, enquiries)",
+    "section": "goals",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s4.objectives[]",
+    "label": "Marketing objectives: statement, priority",
+    "section": "goals",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s4.objectives[].baseline_target",
+    "label": "Where are you now, and where do you want to be, by when?",
+    "section": "goals",
+    "tier": "B",
+    "input": "number + date"
+  },
+  {
+    "key": "s4.objectives[].channel",
+    "label": "Which channel carries this objective?",
+    "section": "goals",
+    "tier": "B",
+    "input": "multi"
+  },
+  {
+    "key": "s4.objectives[].metric",
+    "label": "How will you measure it (followers, leads, bookings, applications)?",
+    "section": "goals",
+    "tier": "B",
+    "input": "select"
+  },
+  {
+    "key": "s4.offers[]",
+    "label": "Current offers or promotions: description, dates, terms",
+    "section": "goals",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s4.philosophy",
+    "label": "What do you believe that most in your field do not?",
+    "section": "goals",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s4.positioning.category",
+    "label": "The category we want to be compared within",
+    "section": "goals",
+    "tier": "B",
+    "input": "short"
+  },
+  {
+    "key": "s4.positioning.statement",
+    "label": "Positioning statement (target, category, benefit, reason to believe)",
+    "section": "goals",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "s4.pricing_policy",
+    "label": "May prices appear in posts? Which?",
+    "section": "goals",
+    "tier": "B",
+    "input": "select + long"
+  },
+  {
+    "key": "s4.promise",
+    "label": "What do you promise customers?",
+    "section": "goals",
+    "tier": "B",
+    "input": "short"
+  },
+  {
+    "key": "s4.rtb[]",
+    "label": "Reasons to believe: each one linked to a fact id",
+    "section": "goals",
+    "tier": "C (min 2)",
+    "input": "list"
+  },
+  {
+    "key": "s4.story",
+    "label": "The story arc: problem, insight, solution, future",
+    "section": "goals",
+    "tier": "P",
+    "input": "long"
+  },
+  {
+    "key": "s4.success",
+    "label": "What would make the next month a success?",
+    "section": "goals",
+    "tier": "P",
+    "input": "long"
+  },
+  {
+    "key": "s4.value_prop",
+    "label": "Finish the sentence: \"We help ___ do ___ so that ___.\"",
+    "section": "goals",
+    "tier": "C",
+    "input": "short"
+  },
+  {
+    "key": "s5.claims.allowed[]",
+    "label": "Claims we may state (linked to fact ids)",
+    "section": "voice",
+    "tier": "C",
+    "input": "refs"
+  },
+  {
+    "key": "s5.claims.forbidden[]",
+    "label": "Claims we must never state",
+    "section": "voice",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s5.cta.library[]",
+    "label": "Call-to-action phrases, when to use each, how strong",
+    "section": "voice",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s5.hashtags",
+    "label": "Rules: how many, branded tags, placement",
+    "section": "voice",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s5.hooks.library[]",
+    "label": "Your best opening lines, tagged by pillar",
+    "section": "voice",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s5.hooks.styles[]",
+    "label": "Which opening styles do you like (question, bold claim, story, number, contrarian) and which do you avoid?",
+    "section": "voice",
+    "tier": "C",
+    "input": "multi"
+  },
+  {
+    "key": "s5.humor_rules",
+    "label": "If humour is allowed, what kind, and what is off limits?",
+    "section": "voice",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s5.language.rules",
+    "label": "Rules for numerals, dates, units, and how brand and product names are written",
+    "section": "voice",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s5.language.variety",
+    "label": "Which English do you write in: US or UK spelling, or another variety?",
+    "section": "voice",
+    "tier": "C",
+    "input": "select"
+  },
+  {
+    "key": "s5.length.per_channel[]",
+    "label": "Preferred and maximum length per channel",
+    "section": "voice",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s5.pov",
+    "label": "Who is speaking, and to whom? (we, I, they; you or third person)",
+    "section": "voice",
+    "tier": "C",
+    "input": "select"
+  },
+  {
+    "key": "s5.rewrites[]",
+    "label": "Before/after rewrites that show your standard",
+    "section": "voice",
+    "tier": "P",
+    "input": "list"
+  },
+  {
+    "key": "s5.samples.golden[]",
+    "label": "Paste or upload 3–10 past posts you love, with channel and why they are good",
+    "section": "voice",
+    "tier": "C (min 3)",
+    "input": "list"
+  },
+  {
+    "key": "s5.samples.offbrand[]",
+    "label": "Paste 1–3 posts that feel wrong, and why",
+    "section": "voice",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s5.style.emoji",
+    "label": "Emoji policy: allowed set, maximum per post",
+    "section": "voice",
+    "tier": "B",
+    "input": "select + list"
+  },
+  {
+    "key": "s5.style.punctuation",
+    "label": "Exclamation marks, ellipses, capitalisation rules",
+    "section": "voice",
+    "tier": "P",
+    "input": "multi"
+  },
+  {
+    "key": "s5.style.reading_level",
+    "label": "Everyday language, professional, or specialist?",
+    "section": "voice",
+    "tier": "B",
+    "input": "select"
+  },
+  {
+    "key": "s5.style.sentence_length",
+    "label": "Short and punchy, medium, or flowing?",
+    "section": "voice",
+    "tier": "B",
+    "input": "select"
+  },
+  {
+    "key": "s5.style.structure",
+    "label": "Line breaks, bullets, numbering, headers allowed?",
+    "section": "voice",
+    "tier": "B",
+    "input": "multi"
+  },
+  {
+    "key": "s5.tone.by_channel[]",
+    "label": "How does it shift per channel (for example LinkedIn vs Instagram)?",
+    "section": "voice",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s5.tone.by_context[]",
+    "label": "How does tone shift for announcements, education, celebration, sensitive topics, selling?",
+    "section": "voice",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s5.tone.dials",
+    "label": "Four sliders: serious ↔ funny, formal ↔ casual, irreverent ↔ respectful, matter-of-fact ↔ enthusiastic",
+    "section": "voice",
+    "tier": "C",
+    "input": "scale ×4"
+  },
+  {
+    "key": "s5.tone.extra_dials",
+    "label": "Optional: technical ↔ simple, poetic ↔ direct, gentle ↔ bold, reserved ↔ warm",
+    "section": "voice",
+    "tier": "B",
+    "input": "scale"
+  },
+  {
+    "key": "s5.topics.avoid[]",
+    "label": "Topics to avoid in posts",
+    "section": "voice",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s5.vocab.banned[]",
+    "label": "Words, phrases or clichés we never use",
+    "section": "voice",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s5.vocab.jargon_policy",
+    "label": "How technical may we be? When must we explain a term?",
+    "section": "voice",
+    "tier": "B",
+    "input": "select + long"
+  },
+  {
+    "key": "s5.vocab.preferred[]",
+    "label": "Words and expressions we like",
+    "section": "voice",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s5.vocab.signature[]",
+    "label": "Recurring phrases and slogans that belong to the brand",
+    "section": "voice",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s5.voice.archetype",
+    "label": "Pick the character that fits best (optional)",
+    "section": "voice",
+    "tier": "P",
+    "input": "select"
+  },
+  {
+    "key": "s5.voice.summary",
+    "label": "If your brand were a person, how would they speak?",
+    "section": "voice",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "s5.voice.traits[]",
+    "label": "3–5 personality traits. For each: what it means, one \"sounds like\" example, one \"never sounds like\"",
+    "section": "voice",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s6.accessibility",
+    "label": "Minimum contrast and text size",
+    "section": "visual",
+    "tier": "P",
+    "input": "number"
+  },
+  {
+    "key": "s6.ai.allowed_subjects",
+    "label": "What may AI backgrounds depict?",
+    "section": "visual",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "s6.ai.forbidden_motifs",
+    "label": "What must AI backgrounds never contain (clichés, symbols, people, text)?",
+    "section": "visual",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "s6.ai.palette_strictness",
+    "label": "How strictly must backgrounds follow the palette?",
+    "section": "visual",
+    "tier": "B",
+    "input": "select"
+  },
+  {
+    "key": "s6.ai.people_generation",
+    "label": "May AI generate people?",
+    "section": "visual",
+    "tier": "C",
+    "input": "select"
+  },
+  {
+    "key": "s6.ai.text_in_image",
+    "label": "Policy for text inside generated images (default: none, text is a separate layer)",
+    "section": "visual",
+    "tier": "C",
+    "input": "select"
+  },
+  {
+    "key": "s6.characters[]",
+    "label": "Mascots or characters: name, files, where they may appear",
+    "section": "visual",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s6.colour_rules",
+    "label": "Allowed combinations, forbidden pairings, minimum contrast, accent policy (\"use orange sparingly\")",
+    "section": "visual",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s6.colours[]",
+    "label": "Brand colours: name, hex, role (primary, secondary, accent, neutral, background, text), rough share of use",
+    "section": "visual",
+    "tier": "C (≥3)",
+    "input": "list"
+  },
+  {
+    "key": "s6.fonts[]",
+    "label": "Fonts: family, role (headline, body, mono), weights, file or licence",
+    "section": "visual",
+    "tier": "C (≥1)",
+    "input": "list"
+  },
+  {
+    "key": "s6.formats[]",
+    "label": "Format per channel: platform, aspect, size",
+    "section": "visual",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s6.graphic_elements",
+    "label": "Shapes, lines, patterns, textures, icons, recurring motifs",
+    "section": "visual",
+    "tier": "B",
+    "input": "long + file"
+  },
+  {
+    "key": "s6.imagery.details",
+    "label": "Subjects, lighting, colour grading, composition, level of realism",
+    "section": "visual",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s6.imagery.people",
+    "label": "How are people shown (or not shown)?",
+    "section": "visual",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s6.imagery.stock",
+    "label": "Is stock allowed? What kind?",
+    "section": "visual",
+    "tier": "B",
+    "input": "select"
+  },
+  {
+    "key": "s6.imagery.style",
+    "label": "Photography, illustration, diagrams, 3D, collage, or a mix?",
+    "section": "visual",
+    "tier": "C",
+    "input": "multi"
+  },
+  {
+    "key": "s6.layout.grid",
+    "label": "Margins, grid, text-safe zones",
+    "section": "visual",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s6.layout.hierarchy",
+    "label": "What comes first on a poster (headline, image, logo)? Maximum words on a poster",
+    "section": "visual",
+    "tier": "C",
+    "input": "long + number"
+  },
+  {
+    "key": "s6.layout.logo_position",
+    "label": "Default logo position and size",
+    "section": "visual",
+    "tier": "C",
+    "input": "select"
+  },
+  {
+    "key": "s6.logo_rules",
+    "label": "Misuse rules (never stretch, recolour, place on busy areas)",
+    "section": "visual",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s6.logos[]",
+    "label": "Upload your logo files: variant (primary, reversed, icon, mono), where each is allowed, minimum size, clear space",
+    "section": "visual",
+    "tier": "C (≥1)",
+    "input": "file + list"
+  },
+  {
+    "key": "s6.mood.anti[]",
+    "label": "Words for how it should never feel",
+    "section": "visual",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s6.mood.words[]",
+    "label": "Three to five words for how it should feel",
+    "section": "visual",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s6.motion",
+    "label": "Motion principles (later release)",
+    "section": "visual",
+    "tier": "P",
+    "input": "long"
+  },
+  {
+    "key": "s6.photo_library",
+    "label": "Upload brand photos. Each gets AI description, mood, occasion, suggested use, people and quality flags for you to review",
+    "section": "visual",
+    "tier": "B",
+    "input": "file"
+  },
+  {
+    "key": "s6.pillar_visuals[]",
+    "label": "Visual variation per content pillar",
+    "section": "visual",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s6.references[]",
+    "label": "Inspiration images: what to take from each, what not to",
+    "section": "visual",
+    "tier": "B",
+    "input": "file + long"
+  },
+  {
+    "key": "s6.templates[]",
+    "label": "Existing templates or layouts you like",
+    "section": "visual",
+    "tier": "P",
+    "input": "file"
+  },
+  {
+    "key": "s6.type_rules",
+    "label": "Case, size hierarchy, alignment, maximum lines",
+    "section": "visual",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s7.backlog[]",
+    "label": "Post ideas you already have",
+    "section": "pillars",
+    "tier": "P",
+    "input": "list"
+  },
+  {
+    "key": "s7.cadence[]",
+    "label": "Posts per week, best days and times, per channel",
+    "section": "pillars",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s7.calendar.key_dates[]",
+    "label": "Dates that matter: holidays, religious and national occasions, industry events, launches, blackout dates",
+    "section": "pillars",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s7.campaigns[]",
+    "label": "Campaign concepts: name, objective (linked to S4), audience, key message, pillars, dates, offer, CTA, channels, hashtags, visual theme, assets, KPIs, status",
+    "section": "pillars",
+    "tier": "C (name, objective)",
+    "input": "list"
+  },
+  {
+    "key": "s7.hashtag_sets[]",
+    "label": "Hashtag groups per pillar",
+    "section": "pillars",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s7.mix_rules",
+    "label": "Rough ratio of educational, promotional, behind-the-scenes, community content",
+    "section": "pillars",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s7.pillars[]",
+    "label": "What 3–6 themes should your content keep returning to?",
+    "section": "pillars",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s7.pillars[].audiences",
+    "label": "Which segments does it speak to?",
+    "section": "pillars",
+    "tier": "C",
+    "input": "refs"
+  },
+  {
+    "key": "s7.pillars[].cadence_type",
+    "label": "Evergreen or seasonal",
+    "section": "pillars",
+    "tier": "B",
+    "input": "select"
+  },
+  {
+    "key": "s7.pillars[].channels",
+    "label": "Where does it run?",
+    "section": "pillars",
+    "tier": "B",
+    "input": "multi"
+  },
+  {
+    "key": "s7.pillars[].ctas",
+    "label": "Typical calls to action",
+    "section": "pillars",
+    "tier": "B",
+    "input": "multi"
+  },
+  {
+    "key": "s7.pillars[].do_dont",
+    "label": "Rules for this pillar",
+    "section": "pillars",
+    "tier": "P",
+    "input": "long"
+  },
+  {
+    "key": "s7.pillars[].examples[]",
+    "label": "Existing posts that fit",
+    "section": "pillars",
+    "tier": "P",
+    "input": "refs"
+  },
+  {
+    "key": "s7.pillars[].formats",
+    "label": "Preferred content types (poster, diagram, story, project showcase)",
+    "section": "pillars",
+    "tier": "B",
+    "input": "multi"
+  },
+  {
+    "key": "s7.pillars[].hooks[]",
+    "label": "Example hooks",
+    "section": "pillars",
+    "tier": "B",
+    "input": "list"
+  },
+  {
+    "key": "s7.pillars[].name",
+    "label": "Name",
+    "section": "pillars",
+    "tier": "C",
+    "input": "short"
+  },
+  {
+    "key": "s7.pillars[].proof_needed",
+    "label": "Which facts or assets must back it?",
+    "section": "pillars",
+    "tier": "B",
+    "input": "refs"
+  },
+  {
+    "key": "s7.pillars[].purpose",
+    "label": "What is this pillar for? What should it do for the business?",
+    "section": "pillars",
+    "tier": "C",
+    "input": "long"
+  },
+  {
+    "key": "s7.pillars[].success_metric",
+    "label": "How will you judge it?",
+    "section": "pillars",
+    "tier": "P",
+    "input": "select"
+  },
+  {
+    "key": "s7.pillars[].tone_variant",
+    "label": "Does the tone shift here?",
+    "section": "pillars",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s7.pillars[].topics[]",
+    "label": "Topics under this pillar",
+    "section": "pillars",
+    "tier": "C",
+    "input": "list"
+  },
+  {
+    "key": "s7.pillars[].visual_treatment",
+    "label": "How should posts of this pillar look?",
+    "section": "pillars",
+    "tier": "B",
+    "input": "long"
+  },
+  {
+    "key": "s7.pillars[].weight",
+    "label": "Share of the content mix (%)",
+    "section": "pillars",
+    "tier": "B",
+    "input": "number"
+  },
+  {
+    "key": "s7.series[]",
+    "label": "Recurring formats (for example \"Friday build log\")",
+    "section": "pillars",
+    "tier": "P",
+    "input": "list"
+  },
+  {
+    "key": "s7.ugc_policy",
+    "label": "Can we repost customer content or testimonials?",
+    "section": "pillars",
+    "tier": "P",
+    "input": "select"
+  }
+]

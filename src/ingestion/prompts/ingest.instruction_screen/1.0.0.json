@@ -1,0 +1,1 @@
+{"id": "ingest.instruction_screen", "version": "1.0.0", "description": "A8: flag passages that try to instruct an AI", "variables": ["source"], "untrusted": ["source"]}

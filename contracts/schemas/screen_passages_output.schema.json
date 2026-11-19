@@ -1,0 +1,58 @@
+{
+  "$defs": {
+    "ScreenItem": {
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "instruction_like": {
+          "title": "Instruction Like",
+          "type": "boolean"
+        },
+        "passage": {
+          "pattern": "^P[0-9]+$",
+          "title": "Passage",
+          "type": "string"
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Quote"
+        }
+      },
+      "required": [
+        "passage",
+        "instruction_like",
+        "quote",
+        "confidence"
+      ],
+      "title": "ScreenItem",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "results": {
+      "items": {
+        "$ref": "#/$defs/ScreenItem"
+      },
+      "title": "Results",
+      "type": "array"
+    }
+  },
+  "required": [
+    "results"
+  ],
+  "title": "ScreenPassagesOutput",
+  "type": "object"
+}

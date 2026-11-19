@@ -1,0 +1,1 @@
+{"id": "ingest.doc_extractor", "version": "1.0.0", "description": "A2: extract atomic, quoted evidence items from passages", "variables": ["field_catalogue", "source"], "untrusted": ["source"]}

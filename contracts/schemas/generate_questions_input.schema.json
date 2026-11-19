@@ -1,0 +1,108 @@
+{
+  "$defs": {
+    "ConflictRef": {
+      "additionalProperties": false,
+      "properties": {
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        },
+        "ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "title": "Ids",
+          "type": "array"
+        },
+        "suggested_question": {
+          "default": "",
+          "title": "Suggested Question",
+          "type": "string"
+        },
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ids",
+        "topic",
+        "explanation"
+      ],
+      "title": "ConflictRef",
+      "type": "object"
+    },
+    "Gap": {
+      "additionalProperties": false,
+      "properties": {
+        "field_key": {
+          "minLength": 1,
+          "title": "Field Key",
+          "type": "string"
+        },
+        "known_context": {
+          "default": "",
+          "title": "Known Context",
+          "type": "string"
+        },
+        "rank": {
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        },
+        "why_it_matters": {
+          "minLength": 1,
+          "title": "Why It Matters",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rank",
+        "field_key",
+        "why_it_matters"
+      ],
+      "title": "Gap",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "already_asked": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 5,
+      "title": "Already Asked",
+      "type": "array"
+    },
+    "brand_summary": {
+      "maxLength": 2000,
+      "title": "Brand Summary",
+      "type": "string"
+    },
+    "conflicts": {
+      "items": {
+        "$ref": "#/$defs/ConflictRef"
+      },
+      "maxItems": 10,
+      "title": "Conflicts",
+      "type": "array"
+    },
+    "gaps": {
+      "items": {
+        "$ref": "#/$defs/Gap"
+      },
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Gaps",
+      "type": "array"
+    }
+  },
+  "required": [
+    "brand_summary",
+    "gaps"
+  ],
+  "title": "GenerateQuestionsInput",
+  "type": "object"
+}
