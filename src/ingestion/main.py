@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
@@ -7,6 +8,7 @@ from fastapi import FastAPI
 from ingestion.api.health import router as health_router
 from ingestion.api.limits import RequestSizeLimit
 from ingestion.api.v1 import router as v1_router
+from ingestion.contracts.envelope import OperationType
 from ingestion.observability.logs import configure_logging
 from ingestion.observability.metrics import Metrics
 from ingestion.operations.db import build_engine, create_schema
@@ -42,6 +44,13 @@ def create_app(
         if registry is not None
         else build_default_registry(app_settings) or OperationRegistry()
     )
+
+    missing = set(OperationType) - operation_registry.types()
+    if missing:
+        logging.getLogger("ingestion").warning(
+            "operations not available (model or embedding endpoint not configured): %s",
+            ", ".join(sorted(m.value for m in missing)),
+        )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

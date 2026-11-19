@@ -43,7 +43,9 @@ async def crash(context: OperationContext, data: dict[str, Any]) -> HandlerOutpu
     raise RuntimeError("PRIVATE-BRAND-TEXT")
 
 
-@pytest.mark.parametrize("scenario", ["private", "metrics", "unauthorized", "limit", "health"])
+@pytest.mark.parametrize(
+    "scenario", ["private", "metrics", "unauthorized", "limit", "streamed", "health"]
+)
 def test_hardening(
     scenario: str, caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -53,7 +55,7 @@ def test_hardening(
     registry.register(OperationType.PARSE_DOCUMENT, crash if scenario == "private" else success)
     settings = Settings(
         service_secret=SecretStr("test-secret"),
-        max_request_bytes=100 if scenario in {"limit", "health"} else 5_000_000,
+        max_request_bytes=100 if scenario in {"limit", "streamed", "health"} else 5_000_000,
     )
     app = create_app(settings, store=store, registry=registry, start_worker=False)
     worker = OperationWorker(store, registry, app.state.metrics)
@@ -75,6 +77,13 @@ def test_hardening(
                     "message": "request too large",
                 }
             }
+            assert asyncio.run(store.claim_next()) is None
+        elif scenario == "streamed":
+            # No Content-Length header: the body is counted as it arrives.
+            response = client.post(
+                "/v1/operations", headers=HEADERS, content=iter([b"x" * 60, b"y" * 60])
+            )
+            assert response.status_code == 413
             assert asyncio.run(store.claim_next()) is None
         else:
             assert client.post("/v1/operations", json=PAYLOAD, headers=HEADERS).status_code == 202
