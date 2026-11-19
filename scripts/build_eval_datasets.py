@@ -271,7 +271,15 @@ def extract_cases() -> list[dict[str, Any]]:
             "sensitivity": "public",
             "confidence": 0.9,
         }
-        rows.append(case(f"extract-{number:03}", inputs, {"facts": [text]}, {"items": [item]}))
+        allowed = [brand]
+        rows.append(
+            case(
+                f"extract-{number:03}",
+                inputs,
+                {"facts": [text], "allowed": allowed},
+                {"items": [item]},
+            )
+        )
     for number, text in enumerate(["...", "???", "—"], len(rows) + 1):
         rows.append(
             case(

@@ -39,6 +39,7 @@ def main(argv: list[str] | None = None) -> int:
                 settings.model_version,
                 settings.model_api_key.get_secret_value() if settings.model_api_key else None,
                 settings.model_timeout_seconds,
+                json_mode=settings.model_json_mode,
             )
         gates = json.loads(Path("evals/gates.json").read_text(encoding="utf-8"))
         prompts = PromptRegistry(Path(ingestion.prompts.__file__).parent)

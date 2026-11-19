@@ -1,5 +1,6 @@
 """Pure, micro-averaged scoring for evaluation cases."""
 
+import re
 from typing import Any
 
 
@@ -31,24 +32,48 @@ def classify_metrics(
     }
 
 
+def _overlap(phrase: str, haystack: str) -> float:
+    words = re.findall(r"\w+", phrase)
+    have = set(re.findall(r"\w+", haystack))
+    return sum(w in have for w in words) / len(words) if words else 0.0
+
+
 def extract_metrics(
-    cases: list[tuple[list[str], list[dict[str, Any]], dict[str, str], int]],
+    cases: list[tuple[Any, ...]],
 ) -> dict[str, float]:
-    correct = returned = matched = expected_count = valid = dropped = 0
-    for phrases, items, passages, case_dropped in cases:
+    """Each case is (expected phrases, items, passages, dropped[, allowed phrases]).
+
+    A phrase matches an item when it is a substring of the item's text or quote, or when at least
+    70% of the phrase's words appear in them (so paraphrases count). Items that mention an allowed
+    phrase (for example the brand name) and match no expected phrase are neutral: left out of
+    precision, but still counted for quote validity.
+    """
+    correct = returned = matched = expected_count = valid = all_items = dropped = 0
+    for case in cases:
+        phrases, items, passages, case_dropped = case[:4]
+        allowed = [a.casefold() for a in (case[4] if len(case) > 4 else [])]
         phrases = [phrase.casefold() for phrase in phrases]
-        texts = [(item["text"].casefold(), item["quote"].casefold()) for item in items]
-        correct += sum(any(p in text or p in quote for p in phrases) for text, quote in texts)
-        matched += sum(any(p in text or p in quote for text, quote in texts) for p in phrases)
+        all_items += len(items)
         valid += sum(item["quote"] in passages.get(item["passage"], "") for item in items)
+
+        def hits(item: dict[str, Any], phrase_list: list[str]) -> bool:
+            text, quote = item["text"].casefold(), item["quote"].casefold()
+            return any(
+                p in text or p in quote or _overlap(p, text + " " + quote) >= 0.7
+                for p in phrase_list
+            )
+
+        scored = [i for i in items if hits(i, phrases) or not hits(i, allowed)]
+        correct += sum(hits(i, phrases) for i in scored)
+        returned += len(scored)
+        matched += sum(any(hits(i, [p]) for i in items) for p in phrases)
         expected_count += len(phrases)
-        returned += len(items)
         dropped += case_dropped
     # No returned items means vacuous precision and quote validity; no expected
     # positives means recall is unmeasurable and conservatively scores zero.
     return {
         "precision": correct / returned if returned else 1.0,
         "recall": matched / expected_count if expected_count else 0.0,
-        "quote_validity": valid / returned if returned else 1.0,
-        "dropped_rate": dropped / (returned + dropped) if returned + dropped else 0.0,
+        "quote_validity": valid / all_items if all_items else 1.0,
+        "dropped_rate": dropped / (all_items + dropped) if all_items + dropped else 0.0,
     }

@@ -75,6 +75,7 @@ def build_default_registry(settings: Settings) -> OperationRegistry | None:
         model_version=settings.model_version,
         api_key=settings.model_api_key.get_secret_value() if settings.model_api_key else None,
         timeout=settings.model_timeout_seconds,
+        json_mode=settings.model_json_mode,
     )
     embedder = HttpEmbedding(
         base_url=settings.embedding_base_url,

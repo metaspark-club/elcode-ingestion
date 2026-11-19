@@ -2,7 +2,9 @@
 
 import asyncio
 import base64
+import json
 from collections.abc import Awaitable, Callable
+from typing import Literal
 
 import httpx
 
@@ -23,6 +25,7 @@ class OpenAICompatModel:
         client: httpx.AsyncClient | None = None,
         max_attempts: int = 3,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        json_mode: Literal["json_schema", "json_object"] = "json_schema",
     ) -> None:
         if max_attempts < 1:
             raise ValueError("max_attempts must be at least 1")
@@ -34,6 +37,7 @@ class OpenAICompatModel:
         self._client = client
         self._max_attempts = max_attempts
         self._sleep = sleep
+        self._json_mode = json_mode
 
     async def complete(self, request: ModelRequest) -> ModelResponse:
         body = self._body(request.system, request.user, request.temperature, request.json_schema)
@@ -59,19 +63,28 @@ class OpenAICompatModel:
         temperature: float,
         schema: dict[str, object] | None,
     ) -> dict[str, object]:
+        messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ]
         body: dict[str, object] = {
             "model": self._model,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
+            "messages": messages,
             "temperature": temperature,
         }
-        if schema is not None:
+        if schema is not None and self._json_mode == "json_schema":
             body["response_format"] = {
                 "type": "json_schema",
                 "json_schema": {"name": "output", "schema": schema, "strict": True},
             }
+        elif schema is not None:
+            # Providers without strict schema support: ask for a JSON object and put the schema
+            # in the system prompt. The runner still validates and repairs the output.
+            hint = "Reply with one JSON object that matches this JSON Schema:\n" + json.dumps(
+                schema
+            )
+            messages[0] = {"role": "system", "content": f"{system}\n\n{hint}"}
+            body["response_format"] = {"type": "json_object"}
         return body
 
     async def _send(self, body: dict[str, object]) -> ModelResponse:

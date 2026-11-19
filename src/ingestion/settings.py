@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     model_api_key: SecretStr | None = None
     model_version: str = "unspecified"
     model_timeout_seconds: float = 120.0
+    model_json_mode: Literal["json_schema", "json_object"] = "json_schema"
     embedding_base_url: str | None = None
     embedding_model: str = "bge-m3"
     embedding_model_version: str = "unspecified"

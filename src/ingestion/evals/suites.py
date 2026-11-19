@@ -91,6 +91,7 @@ async def run_suite(
                     o["items"] if o is not None else [],
                     {p["label"]: p["text"] for p in c.input.get("passages", [])},
                     o["dropped_items"] if o is not None else 0,
+                    c.expected.get("allowed", []),
                 )
                 for c, o in zip(cases, outputs, strict=True)
             ]
