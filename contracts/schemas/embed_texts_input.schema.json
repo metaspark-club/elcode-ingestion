@@ -1,0 +1,70 @@
+{
+  "$defs": {
+    "EmbedItem": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ]
+          },
+          "title": "Fields",
+          "type": "object"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/EmbedItemType"
+        }
+      },
+      "required": [
+        "item_id",
+        "type",
+        "fields"
+      ],
+      "title": "EmbedItem",
+      "type": "object"
+    },
+    "EmbedItemType": {
+      "enum": [
+        "passage",
+        "evidence",
+        "photo_description",
+        "asset_record",
+        "answer",
+        "fact"
+      ],
+      "title": "EmbedItemType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/EmbedItem"
+      },
+      "maxItems": 64,
+      "minItems": 1,
+      "title": "Items",
+      "type": "array"
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "title": "EmbedTextsInput",
+  "type": "object"
+}
