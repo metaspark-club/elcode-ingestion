@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -9,6 +10,7 @@ class Settings(BaseSettings):
 
     service_secret: SecretStr | None = None
     database_url: str | None = None
+    store_backend: Literal["memory", "postgres"] = "memory"
     model_base_url: str | None = None
     model_name: str = "fake"
     embedding_dimensions: int = 1024
