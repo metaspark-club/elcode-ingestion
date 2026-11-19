@@ -8,6 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+import ingestion.contracts.brandwide  # noqa: F401
 import ingestion.contracts.embedding  # noqa: F401
 import ingestion.contracts.parsing  # noqa: F401  (registers the parse_document models)
 import ingestion.contracts.photos  # noqa: F401

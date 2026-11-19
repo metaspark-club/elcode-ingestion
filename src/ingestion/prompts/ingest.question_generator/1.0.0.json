@@ -1,0 +1,1 @@
+{"id": "ingest.question_generator", "version": "1.0.0", "description": "question_generator", "variables": ["source"], "untrusted": ["source"]}

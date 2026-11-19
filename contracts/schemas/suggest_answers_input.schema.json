@@ -1,0 +1,102 @@
+{
+  "$defs": {
+    "EvidenceIn": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "quote",
+        "source"
+      ],
+      "title": "EvidenceIn",
+      "type": "object"
+    },
+    "QuestionIn": {
+      "additionalProperties": false,
+      "properties": {
+        "answer_type": {
+          "enum": [
+            "short",
+            "long",
+            "choice"
+          ],
+          "title": "Answer Type",
+          "type": "string"
+        },
+        "field_key": {
+          "minLength": 1,
+          "title": "Field Key",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "question": {
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field_key",
+        "question",
+        "answer_type"
+      ],
+      "title": "QuestionIn",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/EvidenceIn"
+      },
+      "maxItems": 40,
+      "minItems": 1,
+      "title": "Evidence",
+      "type": "array"
+    },
+    "questions": {
+      "items": {
+        "$ref": "#/$defs/QuestionIn"
+      },
+      "maxItems": 5,
+      "minItems": 1,
+      "title": "Questions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "questions",
+    "evidence"
+  ],
+  "title": "SuggestAnswersInput",
+  "type": "object"
+}

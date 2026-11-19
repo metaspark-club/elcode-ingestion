@@ -1,0 +1,145 @@
+{
+  "$defs": {
+    "AnswerClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "answer_id": {
+          "title": "Answer Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "factual",
+            "number",
+            "superlative",
+            "comparison"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "needs_evidence": {
+          "title": "Needs Evidence",
+          "type": "boolean"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer_id",
+        "text",
+        "quote",
+        "kind",
+        "needs_evidence"
+      ],
+      "title": "AnswerClaim",
+      "type": "object"
+    },
+    "AnswerGap": {
+      "additionalProperties": false,
+      "properties": {
+        "answer_id": {
+          "title": "Answer Id",
+          "type": "string"
+        },
+        "detail": {
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        },
+        "field_key": {
+          "title": "Field Key",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "missing_detail",
+            "vague",
+            "off_topic",
+            "unverifiable"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer_id",
+        "field_key",
+        "reason",
+        "detail"
+      ],
+      "title": "AnswerGap",
+      "type": "object"
+    },
+    "AnswerStatement": {
+      "additionalProperties": false,
+      "properties": {
+        "answer_id": {
+          "title": "Answer Id",
+          "type": "string"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer_id",
+        "text",
+        "quote"
+      ],
+      "title": "AnswerStatement",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "claims": {
+      "items": {
+        "$ref": "#/$defs/AnswerClaim"
+      },
+      "title": "Claims",
+      "type": "array"
+    },
+    "dropped_items": {
+      "minimum": 0,
+      "title": "Dropped Items",
+      "type": "integer"
+    },
+    "gaps": {
+      "items": {
+        "$ref": "#/$defs/AnswerGap"
+      },
+      "title": "Gaps",
+      "type": "array"
+    },
+    "statements": {
+      "items": {
+        "$ref": "#/$defs/AnswerStatement"
+      },
+      "title": "Statements",
+      "type": "array"
+    }
+  },
+  "required": [
+    "statements",
+    "claims",
+    "gaps",
+    "dropped_items"
+  ],
+  "title": "AnalyseAnswersResult",
+  "type": "object"
+}

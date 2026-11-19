@@ -13,6 +13,10 @@ REFS = [
     "ingest.source_classifier@1.0.0",
     "ingest.doc_extractor@1.0.0",
     "ingest.photo_describer@1.0.0",
+    "ingest.conflict_detector@1.0.0",
+    "ingest.question_generator@1.0.0",
+    "ingest.answer_analyser@1.0.0",
+    "ingest.answer_suggester@1.0.0",
 ]
 
 
