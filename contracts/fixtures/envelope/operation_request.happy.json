@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0.0",
+  "request_id": "job-1:parse:0:1",
+  "operation_type": "parse_document",
+  "brand_id": "brand-a",
+  "snapshot_id": "snap-1",
+  "input_hash": "sha256:aaaa",
+  "depends_on_revisions": {"asset-1": "rev-3"},
+  "input": {"file_ref": "asset-1", "mime_type": "text/plain"}
+}
