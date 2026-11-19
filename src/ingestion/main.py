@@ -13,6 +13,7 @@ from ingestion.operations.registry import OperationRegistry
 from ingestion.operations.store import OperationStore
 from ingestion.operations.worker import OperationWorker
 from ingestion.settings import Settings, get_settings
+from ingestion.wiring import build_default_registry
 
 
 def create_app(
@@ -31,7 +32,11 @@ def create_app(
         operation_store = PostgresOperationStore(engine)
     else:
         operation_store = InMemoryOperationStore()
-    operation_registry = registry if registry is not None else OperationRegistry()
+    operation_registry = (
+        registry
+        if registry is not None
+        else build_default_registry(app_settings) or OperationRegistry()
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

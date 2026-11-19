@@ -16,7 +16,14 @@ class Settings(BaseSettings):
     model_api_key: SecretStr | None = None
     model_version: str = "unspecified"
     model_timeout_seconds: float = 120.0
+    embedding_base_url: str | None = None
+    embedding_model: str = "bge-m3"
+    embedding_model_version: str = "unspecified"
+    embedding_api_key: SecretStr | None = None
     embedding_dimensions: int = 1024
+    file_allowed_hosts: list[str] = []
+    file_allow_http: bool = False
+    file_timeout_seconds: float = 60.0
     max_file_bytes: int = 20_000_000
     max_pages: int = 200
     max_passages: int = 2000
