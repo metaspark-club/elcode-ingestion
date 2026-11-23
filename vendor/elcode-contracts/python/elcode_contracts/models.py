@@ -2579,20 +2579,6 @@ class IngestionGenerateQuestionsQuestion(BaseModel):
     skippable: StrictBool
 
 
-class IngestionParseDocumentFile(BaseModel):
-    """
-    A document fetched from a signed file URL.
-    """
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    source_revision_id: ContentId
-    file_url: IngestionFileUrl
-    mime_type: StrictStr = Field(..., min_length=1)
-    file_name: StrictStr | None = None
-
-
 class IngestionParseDocumentOutput(BaseModel):
     """
     The parsed passages and document metadata. Text coverage is a fraction from 0 to 1.
@@ -2606,19 +2592,6 @@ class IngestionParseDocumentOutput(BaseModel):
     parser: StrictStr
     page_count: StrictInt | None
     text_coverage: float = Field(..., ge=0.0, le=1.0)
-
-
-class IngestionParseDocumentText(BaseModel):
-    """
-    Replacement text attached to a source revision.
-    """
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    source_revision_id: ContentId
-    text: StrictStr = Field(..., min_length=1)
-    file_name: StrictStr | None = None
 
 
 class IngestionPassageLabel(RootModel[StrictStr]):
@@ -3995,7 +3968,7 @@ class IngestionAnalyseAnswersGap(BaseModel):
 
 class IngestionAnalyseAnswersInput(BaseModel):
     """
-    Input of ingestion.analyse_answers. Semantic rule: The request’s depends_on must contain exactly one answer_revision entry for each answer. Each entry’s record_id must equal that answer’s answer_id. The record_type name answer_revision is provisional until the API owner confirms it.
+    Input of ingestion.analyse_answers. Semantic rule: The request’s depends_on must contain exactly one answer_revision entry for each answer. Each entry’s record_id must equal that answer’s answer_id.
     """
 
     model_config = ConfigDict(
@@ -4045,7 +4018,10 @@ class IngestionDescribePhotoInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    source_revision_id: ContentId
+    source_revision_id: Uuid
+    """
+    UUID of the source revision; equals the record_id of the request's source_revision pin.
+    """
     file_url: IngestionFileUrl
     media_type: MediaType
     file_name: StrictStr | None = None
@@ -4239,15 +4215,37 @@ class IngestionLabelledPassage(BaseModel):
     text: StrictStr = Field(..., min_length=1)
 
 
-class IngestionParseDocumentInput(
-    RootModel[IngestionParseDocumentFile | IngestionParseDocumentText]
-):
-    root: IngestionParseDocumentFile | IngestionParseDocumentText = Field(
-        ..., title="IngestionParseDocumentInput"
+class IngestionParseDocumentFile(BaseModel):
+    """
+    A document fetched from a signed file URL.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
     )
+    source_revision_id: Uuid
     """
-    Input of ingestion.parse_document. A source revision supplies either a signed document URL with its MIME type or replacement text. Semantic rule: The request’s depends_on must contain a source_revision entry for the source. The entry must identify the revision named by source_revision_id.
+    UUID of the source revision; equals the record_id of the request's source_revision pin.
     """
+    file_url: IngestionFileUrl
+    mime_type: StrictStr = Field(..., min_length=1)
+    file_name: StrictStr | None = None
+
+
+class IngestionParseDocumentText(BaseModel):
+    """
+    Replacement text attached to a source revision.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    source_revision_id: Uuid
+    """
+    UUID of the source revision; equals the record_id of the request's source_revision pin.
+    """
+    text: StrictStr = Field(..., min_length=1)
+    file_name: StrictStr | None = None
 
 
 class IngestionScreenPassagesInput(BaseModel):
@@ -4680,6 +4678,17 @@ class IngestionExtractEvidenceInput(BaseModel):
     section_hints: list[StrictStr] | None = []
     """
     Field-key prefixes from source classification.
+    """
+
+
+class IngestionParseDocumentInput(
+    RootModel[IngestionParseDocumentFile | IngestionParseDocumentText]
+):
+    root: IngestionParseDocumentFile | IngestionParseDocumentText = Field(
+        ..., title="IngestionParseDocumentInput"
+    )
+    """
+    Input of ingestion.parse_document. A source revision supplies either a signed document URL with its MIME type or replacement text. Semantic rule: The request’s depends_on must contain a source_revision entry for the source. The entry must identify the revision named by source_revision_id.
     """
 
 
