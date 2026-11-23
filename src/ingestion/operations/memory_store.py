@@ -12,8 +12,7 @@ from ingestion.contracts.envelope import (
     ErrorCode,
     OperationError,
     OperationRequest,
-    OperationResult,
-    OperationStatus,
+    OperationState,
     Provenance,
 )
 from ingestion.operations.store import (
@@ -35,20 +34,23 @@ class InMemoryOperationStore:
 
     async def create(self, request: OperationRequest) -> tuple[OperationRecord, bool]:
         async with self._lock:
-            existing_id = self._request_ids.get(request.request_id)
+            existing_id = self._request_ids.get(request.request_id.root)
             if existing_id is not None:
                 existing = self._records[existing_id]
-                if existing.request.input_hash != request.input_hash:
-                    raise RequestIdConflictError(request.request_id)
+                if (
+                    existing.request.input_hash != request.input_hash
+                    or existing.request.brand_id != request.brand_id
+                ):
+                    raise RequestIdConflictError(request.request_id.root)
                 return deepcopy(existing), False
             operation_id = self._id_factory()
             if operation_id in self._records:
                 raise ValueError("operation id already exists")
             record = OperationRecord(
-                operation_id, request.model_copy(deep=True), OperationStatus.QUEUED
+                operation_id, request.model_copy(deep=True), OperationState.queued
             )
             self._records[operation_id] = record
-            self._request_ids[record.request.request_id] = operation_id
+            self._request_ids[record.request.request_id.root] = operation_id
             self._queue.append(operation_id)
             return deepcopy(record), True
 
@@ -60,8 +62,8 @@ class InMemoryOperationStore:
         async with self._lock:
             while self._queue:
                 record = self._records[self._queue.popleft()]
-                if record.status == OperationStatus.QUEUED:
-                    record.status = OperationStatus.RUNNING
+                if record.status == OperationState.queued:
+                    record.status = OperationState.running
                     record.claimed_at = datetime.now(UTC)
                     record.attempts += 1
                     return deepcopy(record)
@@ -75,7 +77,7 @@ class InMemoryOperationStore:
         async with self._lock:
             for record in self._records.values():
                 if (
-                    record.status != OperationStatus.RUNNING
+                    record.status != OperationState.running
                     or record.claimed_at is None
                     or record.claimed_at >= cutoff
                 ):
@@ -83,15 +85,17 @@ class InMemoryOperationStore:
                 touched += 1
                 record.claimed_at = None
                 if record.cancel_requested:
-                    record.status = OperationStatus.CANCELLED
+                    record.status = OperationState.cancelled
                     record.result = None
                 elif record.attempts < max_attempts:
-                    record.status = OperationStatus.QUEUED
+                    record.stage = None
+                    record.progress_percent = None
+                    record.status = OperationState.queued
                     self._queue.append(record.operation_id)
                 else:
-                    record.status = OperationStatus.FAILED
+                    record.status = OperationState.failed
                     record.error = OperationError(
-                        code=ErrorCode.TIMEOUT, retryable=True, message="worker lost"
+                        code=ErrorCode.TIMEOUT, retryable=False, message="worker lost"
                     )
         return touched
 
@@ -99,9 +103,15 @@ class InMemoryOperationStore:
         record = self._records.get(operation_id)
         if record is None:
             raise UnknownOperationError(operation_id)
-        if record.status != OperationStatus.RUNNING:
+        if record.status != OperationState.running:
             raise ValueError("operation is not running")
         return record
+
+    async def set_stage(self, operation_id: str, stage: str, progress_percent: int | None) -> None:
+        async with self._lock:
+            record = self._running(operation_id)
+            record.stage = stage
+            record.progress_percent = progress_percent
 
     async def complete(
         self, operation_id: str, output: dict[str, Any], provenance: Provenance
@@ -109,28 +119,22 @@ class InMemoryOperationStore:
         async with self._lock:
             record = self._running(operation_id)
             if record.cancel_requested:
-                record.status = OperationStatus.CANCELLED
+                record.status = OperationState.cancelled
             else:
-                result = OperationResult(
-                    operation_id=record.operation_id,
-                    request_id=record.request.request_id,
-                    snapshot_id=record.request.snapshot_id,
-                    input_hash=record.request.input_hash,
-                    output=deepcopy(output),
-                    provenance=provenance.model_copy(deep=True),
+                record.result = record.make_result(
+                    deepcopy(output), provenance.model_copy(deep=True)
                 )
-                record.result = result
-                record.status = OperationStatus.SUCCEEDED
+                record.status = OperationState.succeeded
             return deepcopy(record)
 
     async def fail(self, operation_id: str, error: OperationError) -> OperationRecord:
         async with self._lock:
             record = self._running(operation_id)
             if record.cancel_requested:
-                record.status = OperationStatus.CANCELLED
+                record.status = OperationState.cancelled
             else:
                 record.error = error.model_copy(deep=True)
-                record.status = OperationStatus.FAILED
+                record.status = OperationState.failed
             return deepcopy(record)
 
     async def request_cancel(self, operation_id: str) -> OperationRecord | None:
@@ -138,8 +142,8 @@ class InMemoryOperationStore:
             record = self._records.get(operation_id)
             if record is None:
                 return None
-            if record.status == OperationStatus.QUEUED:
-                record.status = OperationStatus.CANCELLED
-            elif record.status == OperationStatus.RUNNING:
+            if record.status == OperationState.queued:
+                record.status = OperationState.cancelled
+            elif record.status == OperationState.running:
                 record.cancel_requested = True
             return deepcopy(record)

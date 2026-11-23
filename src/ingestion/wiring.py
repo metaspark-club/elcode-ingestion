@@ -45,25 +45,33 @@ def build_registry(
     limits = ParseLimits(settings.max_pages, settings.max_passages, settings.max_passage_words)
     registry = OperationRegistry()
     registry.register(
-        OperationType.PARSE_DOCUMENT,
+        OperationType.ingestion_parse_document,
         make_parse_document_handler(files, parsers, limits, settings.max_file_bytes),
     )
-    registry.register(OperationType.SCREEN_PASSAGES, make_screen_handler(model, prompts))
-    registry.register(OperationType.CLASSIFY_SOURCE, make_classify_handler(model, prompts))
-    registry.register(OperationType.EXTRACT_EVIDENCE, make_extract_handler(model, prompts))
+    registry.register(OperationType.ingestion_screen_passages, make_screen_handler(model, prompts))
     registry.register(
-        OperationType.DESCRIBE_PHOTO,
+        OperationType.ingestion_classify_source, make_classify_handler(model, prompts)
+    )
+    registry.register(
+        OperationType.ingestion_extract_evidence, make_extract_handler(model, prompts)
+    )
+    registry.register(
+        OperationType.ingestion_describe_photo,
         make_describe_handler(vision, files, prompts, max_image_bytes=settings.max_file_bytes),
     )
     if embedder is not None:
         registry.register(
-            OperationType.EMBED_TEXTS,
+            OperationType.ingestion_embed_texts,
             make_embed_texts_handler(embedder, expected_dimensions=settings.embedding_dimensions),
         )
-    registry.register(OperationType.DETECT_CONFLICTS, make_conflicts_handler(model, prompts))
-    registry.register(OperationType.GENERATE_QUESTIONS, make_questions_handler(model, prompts))
-    registry.register(OperationType.ANALYSE_ANSWERS, make_analyse_handler(model, prompts))
-    registry.register(OperationType.SUGGEST_ANSWERS, make_suggest_handler(model, prompts))
+    registry.register(
+        OperationType.ingestion_detect_conflicts, make_conflicts_handler(model, prompts)
+    )
+    registry.register(
+        OperationType.ingestion_generate_questions, make_questions_handler(model, prompts)
+    )
+    registry.register(OperationType.ingestion_analyse_answers, make_analyse_handler(model, prompts))
+    registry.register(OperationType.ingestion_suggest_answers, make_suggest_handler(model, prompts))
     return registry
 
 

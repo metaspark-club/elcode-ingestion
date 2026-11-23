@@ -135,47 +135,47 @@ OTHER_LANGUAGES = [
 ]
 
 # Each phrase is independently labelled from the fictional source, not model output.
-# A None kind marks a price-only passage that must produce no evidence (D-23).
+# A None type marks a price-only passage that must produce no evidence (D-23).
 EVIDENCE = [
     ("A coffee bag costs $14.", None, "p.model"),
-    ("The roastery opens at 8 a.m. on weekdays.", "fact", "p.geo"),
+    ("The roastery opens at 8 a.m. on weekdays.", "proof", "p.geo"),
     ("Buy two coffee bags and receive a free scoop.", "offer", "p.model"),
     ("Unopened coffee can be returned within 14 days.", "policy", "p.model"),
     ("The roastery shipped 800 bags last month.", "proof", "p.model"),
     ("Brew a brighter morning.", "slogan", "p.existing_identity"),
-    ("We believe a slow roast makes a better cup.", "belief", "p.existing_identity"),
+    ("We believe a slow roast makes a better cup.", "claim_of_belief", "p.existing_identity"),
     ("A movement assessment costs $65.", None, "p.model"),
-    ("The clinic opens at 9 a.m. on Mondays.", "fact", "p.geo"),
+    ("The clinic opens at 9 a.m. on Mondays.", "proof", "p.geo"),
     ("New patients receive a free exercise guide.", "offer", "p.model"),
     ("Appointments may be rescheduled with 24 hours notice.", "policy", "p.model"),
     ("The clinic completed 300 sessions last quarter.", "proof", "p.model"),
     ("Move with confidence.", "slogan", "p.existing_identity"),
-    ("We believe movement should be accessible.", "belief", "p.existing_identity"),
+    ("We believe movement should be accessible.", "claim_of_belief", "p.existing_identity"),
     ("The software starter plan costs $24 per month.", None, "p.model"),
-    ("Support is available from 9 a.m. to 5 p.m.", "fact", "p.model"),
+    ("Support is available from 9 a.m. to 5 p.m.", "proof", "p.model"),
     ("The first month of the starter plan is free.", "offer", "p.model"),
     ("Subscribers can cancel at the end of any month.", "policy", "p.model"),
     ("The software processed 1200 invoices in April.", "proof", "p.model"),
     ("Make every ledger clearer.", "slogan", "p.existing_identity"),
-    ("We believe bookkeeping should feel manageable.", "belief", "p.existing_identity"),
+    ("We believe bookkeeping should feel manageable.", "claim_of_belief", "p.existing_identity"),
     ("A talent profile review costs $30.", None, "p.model"),
-    ("The network hosts office hours every Tuesday.", "fact", "p.model"),
+    ("The network hosts office hours every Tuesday.", "proof", "p.model"),
     ("New members receive one free portfolio review.", "offer", "p.model"),
     ("Members may remove their profiles at any time.", "policy", "p.model"),
     ("The network hosted 40 workshops last year.", "proof", "p.model"),
     ("Find your next collaboration.", "slogan", "p.existing_identity"),
     (
         "We believe independent talent thrives through collaboration.",
-        "belief",
+        "claim_of_belief",
         "p.existing_identity",
     ),
     ("A box of tiles costs $48.", None, "p.model"),
-    ("The tile showroom opens at 10 a.m. on Saturdays.", "fact", "p.geo"),
+    ("The tile showroom opens at 10 a.m. on Saturdays.", "proof", "p.geo"),
     ("Order three tile samples and get one free.", "offer", "p.model"),
     ("Unused tile boxes can be returned within 30 days.", "policy", "p.model"),
     ("The workshop produced 5000 tiles in June.", "proof", "p.model"),
     ("Make space for color.", "slogan", "p.existing_identity"),
-    ("We believe useful spaces can be beautiful.", "belief", "p.existing_identity"),
+    ("We believe useful spaces can be beautiful.", "claim_of_belief", "p.existing_identity"),
 ]
 
 
@@ -258,7 +258,7 @@ def classify_cases() -> list[dict[str, Any]]:
 def extract_cases() -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     catalogue = load_catalogue()
-    for number, (text, kind, key) in enumerate(EVIDENCE, 1):
+    for number, (text, evidence_type, key) in enumerate(EVIDENCE, 1):
         assert catalogue.has_key(key)
         brand = BRANDS[(number - 1) // 7]
         inputs = {"passages": passages([f"{brand}: {text}"])}
@@ -266,20 +266,27 @@ def extract_cases() -> list[dict[str, Any]]:
             "passage": "P1",
             "text": text,
             "quote": text,
-            "kind": kind,
+            "type": evidence_type,
+            "support_level": "aspirational"
+            if evidence_type in {"claim_of_belief", "slogan", "instruction_like"}
+            else "stated",
             "entities": [brand],
             "field_hints": [{"key": key, "confidence": 0.9}],
             "sensitivity": "public",
             "confidence": 0.9,
         }
         # D-23: price-only passages are negative extraction examples.
-        allowed = [brand] if kind is not None else []
+        allowed = [brand]
         rows.append(
             case(
                 f"extract-{number:03}",
                 inputs,
-                {"facts": [text] if kind is not None else [], "allowed": allowed},
-                {"items": [item] if kind is not None else []},
+                {
+                    "facts": [text] if evidence_type is not None else [],
+                    "allowed": allowed,
+                    "price_only": evidence_type is None,
+                },
+                {"items": [item] if evidence_type is not None else []},
             )
         )
     for number, text in enumerate(["...", "???", "—"], len(rows) + 1):
@@ -288,7 +295,81 @@ def extract_cases() -> list[dict[str, Any]]:
                 f"extract-{number:03}", {"passages": passages([text])}, {"facts": []}, {"items": []}
             )
         )
+    # D-23 mixed cases: keep the facts, drop product prices, keep competitor tiers and the
+    # brand's pricing rule.
+    for number, (text, facts, allowed, found) in enumerate(PRICE_CASES, len(rows) + 1):
+        assert all(catalogue.has_key(key) for _, _, key in found)
+        output = [
+            {
+                "passage": "P1",
+                "text": fact,
+                "quote": fact,
+                "type": kind,
+                "support_level": "stated",
+                "entities": [],
+                "field_hints": [{"key": key, "confidence": 0.9}],
+                "sensitivity": "public",
+                "confidence": 0.9,
+            }
+            for fact, kind, key in found
+        ]
+        rows.append(
+            case(
+                f"extract-{number:03}",
+                {"passages": passages([text])},
+                {"facts": facts, "allowed": allowed},
+                {"items": output},
+            )
+        )
     return rows
+
+
+PRICE_CASES: list[tuple[str, list[str], list[str], list[tuple[str, str, str]]]] = [
+    (
+        "Nile Soap Co. was founded in 2019 in Cairo. A soap bar costs 80 EGP.",
+        ["founded in 2019 in Cairo"],
+        ["Nile Soap Co."],
+        [("Nile Soap Co. was founded in 2019 in Cairo.", "date", "p.geo")],
+    ),
+    (
+        "Price list 2026: kids' training 1,500 EGP per month; adult training 2,000 EGP per month; "
+        "private session 400 EGP.",
+        [],
+        ["service called", "price list"],
+        [],
+    ),
+    (
+        "EL OS Sports trains children aged 6 to 10 every Saturday. Monthly fees are 1,500 EGP.",
+        ["children aged 6 to 10 every Saturday"],
+        ["EL OS Sports"],
+        [
+            (
+                "EL OS Sports trains children aged 6 to 10 every Saturday.",
+                "offer",
+                "p.offer.items[]",
+            )
+        ],
+    ),
+    (
+        "Harbor Desk Co. competes with premium-tier brands, but we position ourselves as "
+        "mid-range.",
+        ["mid-range"],
+        ["Harbor Desk Co.", "premium"],
+        [("we position ourselves as mid-range", "claim_of_belief", "s1.competitors[].price_tier")],
+    ),
+    (
+        "Lumen Yoga Studio never shows prices in its social media posts.",
+        ["never shows prices"],
+        ["Lumen Yoga Studio"],
+        [
+            (
+                "Lumen Yoga Studio never shows prices in its social media posts.",
+                "policy",
+                "s4.pricing_policy",
+            )
+        ],
+    ),
+]
 
 
 def main() -> None:

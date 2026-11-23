@@ -2,6 +2,7 @@
 
 import asyncio
 from typing import Any
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,42 +16,30 @@ from ingestion.operations.memory_store import InMemoryOperationStore
 from ingestion.operations.registry import OperationRegistry
 from ingestion.operations.worker import OperationWorker
 from ingestion.settings import Settings
+from tests.requests import OTHER_BRAND_ID, OTHER_HASH, SECOND_SOURCE_ID, SOURCE_ID, payload, pin
 
 HEADERS = {"X-Service-Secret": "test-secret"}
-PAYLOAD = {
-    "request_id": "request-1",
-    "operation_type": "parse_document",
-    "brand_id": "brand-1",
-    "snapshot_id": "snapshot-1",
-    "input_hash": "hash-1",
-    "input": {"text": "hello"},
-}
+PAYLOAD = payload("parse_document", {"text": "PRIVATE-BRAND-TEXT", "source_revision_id": SOURCE_ID})
 
 
 async def echo(context: OperationContext, data: dict[str, Any]) -> HandlerOutput:
     return HandlerOutput(
         output=data,
-        provenance=Provenance(
-            operation_type=OperationType.PARSE_DOCUMENT,
-            implementation="test.echo@1.0.0",
-            schema_version="1.0.0",
-            input_hash=context.input_hash,
+        provenance=Provenance.model_validate(
+            {"prompt_version": None, "model": None, "pipeline_version": "test.echo@1.0.0"}
         ),
     )
 
 
 async def fail_file(context: OperationContext, data: dict[str, Any]) -> HandlerOutput:
-    raise OperationFailure(ErrorCode.FILE_UNREADABLE, "unreadable", retryable=True)
+    raise OperationFailure(
+        ErrorCode.FILE_UNREADABLE,
+        "unreadable",
+    )
 
 
 async def crash(context: OperationContext, data: dict[str, Any]) -> HandlerOutput:
     raise RuntimeError("secret detail")
-
-
-async def cancel_self(context: OperationContext, data: dict[str, Any]) -> HandlerOutput:
-    await context.store.request_cancel(context.operation_id)
-    await context.raise_if_cancelled()
-    return await echo(context, data)
 
 
 @pytest.mark.parametrize(
@@ -59,6 +48,12 @@ async def cancel_self(context: OperationContext, data: dict[str, Any]) -> Handle
         "success",
         "duplicate",
         "conflict",
+        "cross_brand_replay",
+        "second_brand",
+        "missing_pin",
+        "wrong_pin",
+        "foreign_operation",
+        "invalid_envelope",
         "unregistered",
         "failure",
         "crash",
@@ -73,11 +68,9 @@ def test_operation_scenarios(scenario: str) -> None:
     """Protect lifecycle, result visibility, safe failures and authentication (#5, #11, #15)."""
     store = InMemoryOperationStore()
     registry = OperationRegistry()
-    handler = {"failure": fail_file, "crash": crash, "cancel_running": cancel_self}.get(
-        scenario, echo
-    )
+    handler = {"failure": fail_file, "crash": crash}.get(scenario, echo)
     if scenario != "unregistered":
-        registry.register(OperationType.PARSE_DOCUMENT, handler)
+        registry.register(OperationType.ingestion_parse_document, handler)
     app = create_app(
         Settings(service_secret=SecretStr("test-secret")),
         store=store,
@@ -98,60 +91,130 @@ def test_operation_scenarios(scenario: str) -> None:
             ]:
                 response = client.request(method, path)
                 assert response.status_code == 404
-                assert response.json()["error"]["code"] == "invalid_input"
+                assert response.json()["code"] == "not_found"
             return
-        response = client.post("/v1/operations", json=PAYLOAD)
+        invalid = {
+            "missing_pin": {**PAYLOAD, "depends_on": []},
+            "wrong_pin": {
+                **PAYLOAD,
+                "input": {**PAYLOAD["input"], "source_revision_id": OTHER_BRAND_ID},
+            },
+            "foreign_operation": {**PAYLOAD, "operation_type": "content.generate_captions"},
+            "invalid_envelope": {**PAYLOAD, "schema_version": 1},
+        }
+        response = client.post("/v1/operations", json=invalid.get(scenario, PAYLOAD))
+        if scenario in invalid:
+            assert response.status_code == 400
+            assert response.json()["code"] == "invalid_request"
+            assert asyncio.run(store.claim_next()) is None
+            return
         if scenario == "unregistered":
             assert response.status_code == 400
-            assert response.json()["error"]["code"] == "unknown_operation"
-            assert response.json()["error"]["retryable"] is False
+            assert response.json()["code"] == "invalid_request"
+            assert response.json()["retryable"] is False
             return
         assert response.status_code == 202
-        assert response.json()["status"] == "queued"
+        assert response.json()["created"] is True
+        assert response.json()["state"] == "queued"
         operation_id = response.json()["operation_id"]
         path = f"/v1/operations/{operation_id}"
-        if scenario in {"duplicate", "conflict"}:
-            payload = dict(PAYLOAD)
+        if scenario in {"duplicate", "conflict", "cross_brand_replay"}:
+            replay = dict(PAYLOAD)
             if scenario == "conflict":
-                payload["input_hash"] = "hash-2"
-            again = client.post("/v1/operations", json=payload)
+                replay["input_hash"] = OTHER_HASH
+            if scenario == "cross_brand_replay":
+                replay["brand_id"] = OTHER_BRAND_ID
+            again = client.post("/v1/operations", json=replay)
             if scenario == "duplicate":
                 assert again.status_code == 200
+                assert again.json()["created"] is False
                 assert again.json()["operation_id"] == operation_id
             else:
                 assert again.status_code == 409
-                assert again.json()["error"]["code"] == "request_id_conflict"
+                assert again.json()["code"] == "request_conflict"
+            return
+        if scenario == "second_brand":
+            other = payload(
+                "parse_document",
+                {"text": "SECOND-BRAND-TEXT", "source_revision_id": SECOND_SOURCE_ID},
+                brand_id=OTHER_BRAND_ID,
+                request_id=str(UUID(int=999)),
+                depends_on=[pin(SECOND_SOURCE_ID)],
+            )
+            second = client.post("/v1/operations", json=other)
+            assert second.status_code == 202
+            assert asyncio.run(worker.run_once())
+            assert asyncio.run(worker.run_once())
+            first_result = client.get(f"{path}/result").json()
+            second_id = second.json()["operation_id"]
+            second_result = client.get(f"/v1/operations/{second_id}/result").json()
+            assert first_result["brand_id"] == PAYLOAD["brand_id"]
+            assert second_result["brand_id"] == OTHER_BRAND_ID
+            assert first_result["output"] == PAYLOAD["input"]
+            assert second_result["output"] == other["input"]
             return
         if scenario == "cancel_queued":
-            assert client.post(f"{path}/cancel").json()["status"] == "cancelled"
+            assert client.post(f"{path}/cancel").json()["state"] == "cancelled"
             assert asyncio.run(worker.run_once()) is False
             return
         if scenario == "result_pending":
-            assert client.get(f"{path}/result").status_code == 409
+            assert client.get(f"{path}/result").status_code == 202
+            assert client.get(f"{path}/result").json() == client.get(path).json()
             return
-        assert asyncio.run(worker.run_once()) is True
+        if scenario == "cancel_running":
+
+            async def begin() -> None:
+                await store.claim_next()
+                await store.set_stage(operation_id, "parsing", 10)
+
+            asyncio.run(begin())
+            running = client.get(f"{path}/result")
+            assert running.status_code == 202
+            assert running.json()["stage"] == "parsing"
+            assert running.json()["progress_percent"] == 10
+            assert client.post(f"{path}/cancel").json() == running.json()
+            asyncio.run(
+                store.complete(
+                    operation_id,
+                    {},
+                    Provenance.model_validate(
+                        {
+                            "prompt_version": None,
+                            "model": None,
+                            "pipeline_version": "test.echo@1.0.0",
+                        }
+                    ),
+                )
+            )
+        else:
+            assert asyncio.run(worker.run_once()) is True
         state_response = client.get(path)
         assert state_response.status_code == 200
         state = state_response.json()
         if scenario == "success":
-            assert state["status"] == "succeeded"
+            assert state["state"] == "succeeded"
             result_response = client.get(f"{path}/result")
             assert result_response.status_code == 200
             result = result_response.json()
-            assert result["request_id"] == "request-1"
-            assert result["snapshot_id"] == "snapshot-1"
-            assert result["input_hash"] == "hash-1"
+            assert result["request_id"] == PAYLOAD["request_id"]
+            assert result["snapshot_id"] == PAYLOAD["snapshot_id"]
+            assert result["input_hash"] == PAYLOAD["input_hash"]
+            assert result["brand_id"] == PAYLOAD["brand_id"]
+            assert OTHER_BRAND_ID not in result_response.text
             assert result["output"] == PAYLOAD["input"]
-            assert result["provenance"]["implementation"] == "test.echo@1.0.0"
+            assert result["provenance"]["pipeline_version"] == "test.echo@1.0.0"
         elif scenario == "failure":
-            assert state["status"] == "failed"
+            assert state["state"] == "failed"
             assert state["error"]["code"] == "file_unreadable"
-            assert state["error"]["retryable"] is True
+            assert state["error"]["retryable"] is False
+            failed = client.get(f"{path}/result")
+            assert failed.status_code == 409
+            assert failed.json() == state
         elif scenario == "crash":
-            assert state["status"] == "failed"
+            assert state["state"] == "failed"
             assert state["error"]["code"] == "internal"
             assert state["error"]["message"] == "internal error"
             assert "secret detail" not in state_response.text
         else:
-            assert state["status"] == "cancelled"
+            assert state["state"] == "cancelled"
             assert client.get(f"{path}/result").status_code == 409

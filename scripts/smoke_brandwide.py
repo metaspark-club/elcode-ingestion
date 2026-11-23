@@ -9,21 +9,41 @@ import json
 import sys
 import time
 import uuid
+from hashlib import sha256
 
 import httpx
 
 BASE, SECRET = sys.argv[1], sys.argv[2]
 H = {"X-Service-Secret": SECRET}
+BRAND_ID = str(uuid.uuid4())
+SNAPSHOT_ID = str(uuid.uuid4())
 
 
 def run(op: str, payload: dict) -> dict:
-    rid = f"smoke:{op}:{uuid.uuid4().hex[:8]}"
+    if op == "analyse_answers":
+        pins = [
+            {"record_type": "answer_revision", "record_id": answer["answer_id"], "revision": 1}
+            for answer in payload["answers"]
+        ]
+    else:
+        source_count = {
+            "embed_texts": 0,
+            "generate_questions": 0,
+            "detect_conflicts": 3,
+        }.get(op, 1)
+        pins = [
+            {"record_type": "source_revision", "record_id": str(uuid.uuid4()), "revision": 1}
+            for _ in range(source_count)
+        ]
     body = {
-        "request_id": rid,
-        "operation_type": op,
-        "brand_id": "brand-smoke",
-        "snapshot_id": "snap-1",
-        "input_hash": f"sha256:{rid}",
+        "schema_version": 2,
+        "request_id": str(uuid.uuid4()),
+        "operation_type": f"ingestion.{op}",
+        "brand_id": BRAND_ID,
+        "snapshot_id": SNAPSHOT_ID,
+        "input_hash": "sha256:"
+        + sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "depends_on": pins,
         "input": payload,
     }
     t0 = time.time()
@@ -32,13 +52,13 @@ def run(op: str, payload: dict) -> dict:
     oid = r.json()["operation_id"]
     while True:
         s = httpx.get(f"{BASE}/v1/operations/{oid}", headers=H, timeout=30).json()
-        if s["status"] in ("succeeded", "failed", "cancelled"):
+        if s["state"] in ("succeeded", "failed", "cancelled"):
             break
         time.sleep(1)
         if time.time() - t0 > 300:
             return {"status": "timeout", "seconds": 300}
-    out: dict = {"status": s["status"], "seconds": round(time.time() - t0, 1)}
-    if s["status"] == "succeeded":
+    out: dict = {"status": s["state"], "seconds": round(time.time() - t0, 1)}
+    if s["state"] == "succeeded":
         out["output"] = httpx.get(f"{BASE}/v1/operations/{oid}/result", headers=H).json()["output"]
     else:
         out["error"] = s.get("error")
@@ -123,7 +143,7 @@ show(
         {
             "answers": [
                 {
-                    "answer_id": "a1",
+                    "answer_id": str(uuid.uuid4()),
                     "field_key": "p.offer.oneliner",
                     "question": "What do you sell in one sentence?",
                     "answer_text": (
@@ -131,7 +151,7 @@ show(
                     ),
                 },
                 {
-                    "answer_id": "a2",
+                    "answer_id": str(uuid.uuid4()),
                     "field_key": "p.stage",
                     "question": "How established is the brand?",
                     "answer_text": "Soon.",

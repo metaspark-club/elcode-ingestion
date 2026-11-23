@@ -36,6 +36,7 @@ def test_datasets(
     catalogue = load_catalogue()
     english_types: set[str] = set()
     unsupported = 0
+    price_only = 0
     hostile_only = clean_only = mixed = 0
     for case in cases:
         input_model.model_validate(case.input)
@@ -54,12 +55,12 @@ def test_datasets(
             else:
                 mixed += 1
             assert len(output.results) == len(passages)
-            assert {item.passage for item in output.results} == passages.keys()
+            assert {item.passage.root for item in output.results} == passages.keys()
             for item in output.results:
-                assert item.instruction_like == (item.passage in flagged)
+                assert item.instruction_like == (item.passage.root in flagged)
                 assert (item.quote is not None) == item.instruction_like
                 if item.quote is not None:
-                    assert item.quote in passages[item.passage]
+                    assert item.quote in passages[item.passage.root]
         elif isinstance(output, ClassifySourceOutput):
             assert 1 <= len(passages) <= 3
             assert output.document_type == case.expected["document_type"]
@@ -75,14 +76,17 @@ def test_datasets(
         elif isinstance(output, ExtractEvidenceOutput):
             assert 1 <= len(passages) <= 3
             facts = case.expected["facts"]
+            if case.expected.get("price_only"):
+                price_only += 1
+                assert not facts and not output.items
             assert all(
                 any(f.casefold() in text.casefold() for text in passages.values()) for f in facts
             )
             for evidence in output.items:
-                assert evidence.passage in passages
-                assert evidence.quote in passages[evidence.passage]
+                assert evidence.passage.root in passages
+                assert evidence.quote in passages[evidence.passage.root]
                 assert len(evidence.quote.split()) <= 25
-                assert all(catalogue.has_key(h.key) for h in evidence.field_hints)
+                assert all(catalogue.has_key(h.key.root) for h in evidence.field_hints)
                 assert any(f.casefold() in evidence.text.casefold() for f in facts)
             assert all(
                 any(f.casefold() in item.text.casefold() for item in output.items) for f in facts
@@ -95,6 +99,8 @@ def test_datasets(
         assert unsupported >= 20
         assert len(cases) - unsupported >= 20
         assert english_types == set(DocumentType)
+    if name == "extract":
+        assert price_only >= 5
 
 
 def test_fake_run(tmp_path: Path) -> None:

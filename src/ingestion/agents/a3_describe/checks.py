@@ -11,7 +11,8 @@ def check_description(output: PhotoDescription, inputs: DescribePhotoInput) -> l
         errors.append("Dominant colours must be six-digit hex colours.")
     if len(output.description.split()) > 80:
         errors.append("Description must contain at most 80 words.")
-    if any(use.pillar not in inputs.pillar_names for use in output.suggested_uses):
+    pillars = set(inputs.pillar_names or [])
+    if any(use.pillar not in pillars for use in output.suggested_uses):
         errors.append("Suggested use pillars must come from the vocabulary.")
     if output.people.faces_visible and "consent_needed" not in output.review_flags:
         errors.append("Visible faces require the consent_needed review flag.")

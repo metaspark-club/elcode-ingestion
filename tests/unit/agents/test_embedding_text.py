@@ -12,7 +12,7 @@ from ingestion.operations.failure import OperationFailure
     ("item_type", "fields", "expected", "max_words"),
     [
         (
-            EmbedItemType.PASSAGE,
+            EmbedItemType.passage,
             {
                 "text": "text",
                 "heading_path": ["Services", "Pricing"],
@@ -21,16 +21,16 @@ from ingestion.operations.failure import OperationFailure
             "Document passage. Section: Services > Pricing. Source: brand_guidelines. text",
             1500,
         ),
-        (EmbedItemType.PASSAGE, {"text": "text"}, "Document passage. text", 1500),
+        (EmbedItemType.passage, {"text": "text"}, "Document passage. text", 1500),
         (
-            EmbedItemType.EVIDENCE,
+            EmbedItemType.evidence,
             {"statement": "statement", "kind": "fact", "entities": ["Latte", "Mug"]},
             "Evidence (fact): statement Entities: Latte, Mug.",
             1500,
         ),
-        (EmbedItemType.EVIDENCE, {"statement": "statement"}, "Evidence: statement", 1500),
+        (EmbedItemType.evidence, {"statement": "statement"}, "Evidence: statement", 1500),
         (
-            EmbedItemType.PHOTO_DESCRIPTION,
+            EmbedItemType.photo_description,
             {
                 "description": "a latte on a wooden table, warm light.",
                 "subjects": ["latte", "table"],
@@ -43,13 +43,13 @@ from ingestion.operations.failure import OperationFailure
             1500,
         ),
         (
-            EmbedItemType.PHOTO_DESCRIPTION,
+            EmbedItemType.photo_description,
             {"description": "description"},
             "Photo: description",
             1500,
         ),
         (
-            EmbedItemType.ASSET_RECORD,
+            EmbedItemType.asset_record,
             {
                 "name": "Menu board",
                 "kind": "image",
@@ -59,16 +59,16 @@ from ingestion.operations.failure import OperationFailure
             "Asset: Menu board (image). Tags: menu, board. Notes: front window",
             1500,
         ),
-        (EmbedItemType.ANSWER, {"question": "q", "answer": "a"}, "Question: q Answer: a", 1500),
+        (EmbedItemType.answer, {"question": "q", "answer": "a"}, "Question: q Answer: a", 1500),
         (
-            EmbedItemType.FACT,
+            EmbedItemType.fact,
             {"statement": "s", "field_key": "s4.differentiators"},
             "Fact (s4.differentiators): s",
             1500,
         ),
-        (EmbedItemType.FACT, {"statement": "s"}, "Fact: s", 1500),
+        (EmbedItemType.fact, {"statement": "s"}, "Fact: s", 1500),
         (
-            EmbedItemType.PASSAGE,
+            EmbedItemType.passage,
             {
                 "text": "  some \n text ",
                 "heading_path": [" Services \n team ", " ", " Pricing "],
@@ -78,12 +78,12 @@ from ingestion.operations.failure import OperationFailure
             1500,
         ),
         (
-            EmbedItemType.PASSAGE,
+            EmbedItemType.passage,
             {"text": " ".join(["word"] * 2000)},
             "Document passage. word word word word word word word word",
             10,
         ),
-        (EmbedItemType.FACT, {"statement": "s", "unknown": "ignored"}, "Fact: s", 1500),
+        (EmbedItemType.fact, {"statement": "s", "unknown": "ignored"}, "Fact: s", 1500),
     ],
 )
 def test_embedding_templates(
@@ -93,7 +93,7 @@ def test_embedding_templates(
     max_words: int,
 ) -> None:
     """Protect decision #13's exact template, normalization, limit, and determinism."""
-    item = EmbedItem(item_id="item", type=item_type, fields=fields)
+    item = EmbedItem.model_validate({"item_id": "item", "type": item_type, "fields": fields})
     assert build_embedding_text(item, max_words) == expected
     assert build_embedding_text(item, max_words) == expected
 
@@ -101,20 +101,20 @@ def test_embedding_templates(
 @pytest.mark.parametrize(
     ("item_type", "fields", "missing"),
     [
-        (EmbedItemType.PASSAGE, {}, "text"),
-        (EmbedItemType.EVIDENCE, {"statement": " \n "}, "statement"),
-        (EmbedItemType.PHOTO_DESCRIPTION, {}, "description"),
-        (EmbedItemType.ASSET_RECORD, {"name": "  "}, "name"),
-        (EmbedItemType.ANSWER, {"question": "q", "answer": " "}, "answer"),
-        (EmbedItemType.FACT, {}, "statement"),
+        (EmbedItemType.passage, {}, "text"),
+        (EmbedItemType.evidence, {"statement": " \n "}, "statement"),
+        (EmbedItemType.photo_description, {}, "description"),
+        (EmbedItemType.asset_record, {"name": "  "}, "name"),
+        (EmbedItemType.answer, {"question": "q", "answer": " "}, "answer"),
+        (EmbedItemType.fact, {}, "statement"),
     ],
 )
 def test_required_fields(
     item_type: EmbedItemType, fields: dict[str, str | list[str]], missing: str
 ) -> None:
     """Protect decision #13 from embedding items without required content."""
-    item = EmbedItem(item_id="item", type=item_type, fields=fields)
+    item = EmbedItem.model_validate({"item_id": "item", "type": item_type, "fields": fields})
     with pytest.raises(OperationFailure) as exc_info:
         build_embedding_text(item)
-    assert exc_info.value.code == ErrorCode.INVALID_INPUT
+    assert exc_info.value.code == ErrorCode.INVALID_REQUEST
     assert exc_info.value.message == f"missing field: {missing}"

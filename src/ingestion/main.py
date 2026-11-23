@@ -4,11 +4,14 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
 
+from ingestion.api.errors import http_error, internal_error, invalid_request
 from ingestion.api.health import router as health_router
 from ingestion.api.limits import RequestSizeLimit
 from ingestion.api.v1 import router as v1_router
-from ingestion.contracts.envelope import OperationType
+from ingestion.contracts.envelope import INGESTION_OPERATION_TYPES
 from ingestion.observability.logs import configure_logging
 from ingestion.observability.metrics import Metrics
 from ingestion.operations.db import build_engine, create_schema
@@ -45,7 +48,7 @@ def create_app(
         else build_default_registry(app_settings) or OperationRegistry()
     )
 
-    missing = set(OperationType) - operation_registry.types()
+    missing = INGESTION_OPERATION_TYPES - operation_registry.types()
     if missing:
         logging.getLogger("ingestion").warning(
             "operations not available (model or embedding endpoint not configured): %s",
@@ -78,6 +81,9 @@ def create_app(
                 await engine.dispose()
 
     app = FastAPI(lifespan=lifespan)
+    app.add_exception_handler(RequestValidationError, invalid_request)
+    app.add_exception_handler(HTTPException, http_error)
+    app.add_exception_handler(Exception, internal_error)
     app.add_middleware(RequestSizeLimit, max_request_bytes=app_settings.max_request_bytes)
     app.state.settings = app_settings
     app.state.metrics = metrics

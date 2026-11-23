@@ -19,6 +19,7 @@ from ingestion.operations.registry import OperationRegistry
 from ingestion.operations.worker import OperationWorker
 from ingestion.prompts.registry import PromptRegistry
 from ingestion.settings import Settings
+from tests.requests import payload, pin
 
 
 def suggestion(key: str, answer: str, evidence_id: str) -> dict[str, Any]:
@@ -40,29 +41,31 @@ def suggestion(key: str, answer: str, evidence_id: str) -> dict[str, Any]:
         "number",
         "unanswerable",
         "known_gap",
+        "null_known_gaps",
         "selection",
         "invalid_output",
         "injection",
         "too_many",
+        "missing_pin",
         "cancelled",
     ],
 )
 def test_suggest_answers_scenarios(scenario: str) -> None:
     """Protect verified answers, retry limits, input limits and prompt isolation (#4, #6)."""
     questions = [
-        {"field_key": "coffee", "question": "What coffee?", "answer_type": "short"},
-        {"field_key": "hours", "question": "What hours?", "answer_type": "short"},
+        {"field_key": "p.coffee", "question": "What coffee?", "answer_type": "short"},
+        {"field_key": "p.hours", "question": "What hours?", "answer_type": "short"},
     ]
     evidence = [
         {"id": "E1", "text": "Local coffee", "quote": "Local coffee", "source": "menu"},
         {"id": "E2", "text": "Open daily", "quote": "Open daily", "source": "menu"},
     ]
-    good = suggestion("coffee", "Local coffee", "E1")
-    output = {"suggestions": [good, suggestion("hours", "Open daily", "E2")], "unanswerable": []}
+    good = suggestion("p.coffee", "Local coffee", "E1")
+    output = {"suggestions": [good, suggestion("p.hours", "Open daily", "E2")], "unanswerable": []}
     script = [json.dumps(output)]
     if scenario in {"unknown_id", "unsupported", "number"}:
         bad = suggestion(
-            "coffee",
+            "p.coffee",
             "500 coffees" if scenario == "number" else "Local coffee",
             "E1" if scenario == "number" else "missing",
         )
@@ -73,7 +76,7 @@ def test_suggest_answers_scenarios(scenario: str) -> None:
             ),
         ]
     elif scenario == "unanswerable":
-        script = [json.dumps({"suggestions": [good], "unanswerable": ["hours"]})]
+        script = [json.dumps({"suggestions": [good], "unanswerable": ["p.hours"]})]
     elif scenario == "selection":
         questions = questions[:1]
         evidence = [
@@ -82,7 +85,7 @@ def test_suggest_answers_scenarios(scenario: str) -> None:
         ]
         script = [
             json.dumps(
-                {"suggestions": [suggestion("coffee", "coffee", "EV00")], "unanswerable": []}
+                {"suggestions": [suggestion("p.coffee", "coffee", "EV00")], "unanswerable": []}
             )
         ]
     elif scenario == "invalid_output":
@@ -96,7 +99,7 @@ def test_suggest_answers_scenarios(scenario: str) -> None:
     store = InMemoryOperationStore()
     registry = OperationRegistry()
     prompts = PromptRegistry(Path(ingestion.prompts.__file__).parent)
-    registry.register(OperationType.SUGGEST_ANSWERS, make_suggest_handler(model, prompts))
+    registry.register(OperationType.ingestion_suggest_answers, make_suggest_handler(model, prompts))
     app = create_app(
         Settings(service_secret=SecretStr("test-secret")),
         store=store,
@@ -105,37 +108,36 @@ def test_suggest_answers_scenarios(scenario: str) -> None:
     )
     data: dict[str, Any] = {"questions": questions, "evidence": evidence}
     if scenario == "known_gap":
-        data["known_gaps"] = ["coffee", "s4.pricing_policy"]
-    payload = {
-        "request_id": "request-1",
-        "operation_type": "suggest_answers",
-        "brand_id": "brand-1",
-        "snapshot_id": "snapshot-1",
-        "input_hash": "hash-1",
-        "input": data,
-    }
+        data["known_gaps"] = ["p.coffee", "s4.pricing_policy"]
+    elif scenario == "null_known_gaps":
+        data["known_gaps"] = None
+    body = payload("suggest_answers", data, depends_on=[] if scenario == "missing_pin" else [pin()])
     with TestClient(app, headers={"X-Service-Secret": "test-secret"}) as client:
-        response = client.post("/v1/operations", json=payload)
+        response = client.post("/v1/operations", json=body)
+        if scenario in {"too_many", "missing_pin", "null_known_gaps"}:
+            assert response.status_code == 400
+            assert response.json()["code"] == "invalid_request"
+            assert asyncio.run(store.claim_next()) is None
+            return
         assert response.status_code == 202
         path = f"/v1/operations/{response.json()['operation_id']}"
         if scenario == "cancelled":
-            assert client.post(f"{path}/cancel").json()["status"] == "cancelled"
+            assert client.post(f"{path}/cancel").json()["state"] == "cancelled"
             assert asyncio.run(OperationWorker(store, registry).run_once()) is False
             assert not model.calls
             return
         assert asyncio.run(OperationWorker(store, registry).run_once()) is True
         state = client.get(path).json()
-        if scenario in {"too_many", "invalid_output"}:
-            assert state["status"] == "failed"
-            assert state["error"]["code"] == (
-                "invalid_input" if scenario == "too_many" else "invalid_output"
-            )
-            assert len(model.calls) == (0 if scenario == "too_many" else 2)
+        if scenario == "invalid_output":
+            assert state["state"] == "failed"
+            assert state["error"]["code"] == "invalid_output"
+            assert len(model.calls) == 2
             return
-        assert state["status"] == "succeeded"
+        assert state["state"] == "succeeded"
         result = client.get(f"{path}/result").json()
-        assert result["provenance"]["implementation"] == "ingest.answer_suggester@1.1.0"
+        assert result["provenance"]["prompt_version"] == "ingest.answer_suggester@1.1.0"
         assert len(model.calls) == (2 if scenario in {"unknown_id", "unsupported", "number"} else 1)
+        assert len(result["provenance"]["calls"]) == len(model.calls)
         actual = result["output"]
         if scenario == "happy":
             assert len(actual["suggestions"]) == 2
@@ -145,14 +147,14 @@ def test_suggest_answers_scenarios(scenario: str) -> None:
             assert actual["suggestions"] == [good]
         elif scenario == "unsupported":
             assert actual["suggestions"] == []
-            assert actual["unanswerable"] == ["coffee"]
+            assert actual["unanswerable"] == ["p.coffee"]
             assert actual["dropped_suggestions"] == 1
         elif scenario == "unanswerable":
-            assert actual["unanswerable"] == ["hours"]
+            assert actual["unanswerable"] == ["p.hours"]
         elif scenario == "known_gap":
             # D-12/D-26: Decide later overrides even a supported model suggestion.
-            assert actual["suggestions"] == [suggestion("hours", "Open daily", "E2")]
-            assert actual["unanswerable"] == ["coffee", "s4.pricing_policy"]
+            assert actual["suggestions"] == [suggestion("p.hours", "Open daily", "E2")]
+            assert actual["unanswerable"] == ["p.coffee", "s4.pricing_policy"]
             assert actual["dropped_suggestions"] == 1
             assert "Known gaps" in model.calls[0].user
             assert "s4.pricing_policy" in model.calls[0].user

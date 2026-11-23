@@ -7,15 +7,14 @@ The intelligence-pipeline AI service of ELCODE Marketing Intelligence (EL-OS pil
 - **Embeddings** for passages, evidence, photo descriptions, strategy answers and facts, so the app can retrieve the right knowledge into prompts.
 - **Brand-wide steps** after a batch of uploads: detect conflicts (A4) and write follow-up questions from gaps (A5).
 
-> Status: **planning**. Nothing is implemented yet. The plan lives in GitHub issues: start from the issue labelled `wayfinder:map` ("Wayfinder map: Ingestion").
+The project plan is in the GitHub issue labelled `wayfinder:map` ("Wayfinder map: Ingestion").
 
 ## How it fits
 
 ```
 React app ──► NestJS app (system of record: files, revisions, knowledge, embeddings in pgvector)
-                 │  POST /v1/operations  (parse_document, screen_passages, classify_source,
-                 │                        extract_evidence, describe_photo, embed_texts,
-                 ▼                        detect_conflicts, generate_questions, …)
+                 │  POST /v1/operations  (ingestion.*)
+                 ▼
         elcode-ingestion  (this repo, FastAPI)
            ├─ OpenAI-compatible client ─► self-hosted LLM / VLM
            └─ embedding client          ─► self-hosted embedding model
@@ -23,7 +22,8 @@ React app ──► NestJS app (system of record: files, revisions, knowledge, e
 
 - The app sends a frozen input snapshot (file links, passages, answers). This service returns a structured result with provenance.
 - This service never writes app data. The app checks every result, stores it, and owns every review decision.
-- Operations are stateless per request.
+- Each operation uses the input snapshot and revision pins supplied with its request.
+- See the [shared contract integration](docs/contracts.md) for operation names and the wire format.
 
 ## Ownership
 
@@ -36,7 +36,7 @@ React app ──► NestJS app (system of record: files, revisions, knowledge, e
 
 Teammates' work is **mocked** here behind ports.
 
-## Planned stack
+## Stack
 
 Python 3.12 · uv · FastAPI · Pydantic v2 · pytest · ruff · mypy. Model access through ports; fakes for development and tests. Details are decided in the Wayfinder map's decision tickets.
 
@@ -50,6 +50,7 @@ bash scripts/gates.sh
 
 ## Key references
 
+- [Shared operation contracts](https://github.com/ELCODE-org/elcode-contracts/tree/59ead66)
 - [Prompt and Context Engineering Plan (doc 12)](https://github.com/ELCODE-org/Marketing-Tool-Documentation/blob/main/docs/System%20Design/12.Prompt%20and%20Context%20Engineering%20Plan.md), Part A (A1–A8)
 - [Brand Strategy Package Data Collection Spec (doc 13)](https://github.com/ELCODE-org/Marketing-Tool-Documentation/blob/main/docs/System%20Design/13.Brand%20Strategy%20Package%20-%20Data%20Collection%20Specification.md)
 - [App architecture](https://github.com/ELCODE-org/elcode-marketing-intelligence/blob/main/docs/architecture.md), sections 6, 7 and 10

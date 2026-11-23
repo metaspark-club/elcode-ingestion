@@ -10,6 +10,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
+COPY vendor/ ./vendor/
 RUN uv sync --frozen --no-dev --extra docling --no-install-project
 
 COPY src/ ./src/

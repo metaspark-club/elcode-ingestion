@@ -25,7 +25,7 @@ def chunk_blocks(blocks: list[Block], limits: ParseLimits) -> list[Passage]:
         if not current:
             return
         if len(passages) >= limits.max_passages:
-            raise OperationFailure(ErrorCode.LIMIT_EXCEEDED, "Too many passages", retryable=False)
+            raise OperationFailure(ErrorCode.FILE_TOO_LARGE, "Too many passages")
         text = " ".join(current)
         passages.append(
             Passage(

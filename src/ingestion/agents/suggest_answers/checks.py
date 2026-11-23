@@ -31,13 +31,14 @@ def verify_suggestions(
     output: SuggestAnswersOutput,
 ) -> list[str]:
     """Reject unknown questions and evidence, unsupported numbers and contradictory answers."""
-    keys = {question.field_key for question in questions}
+    keys = {question.field_key.root for question in questions}
     errors: list[str] = []
+    unanswerable = {key.root for key in output.unanswerable}
     for suggestion in output.suggestions:
-        if suggestion.field_key not in keys:
-            errors.append(f"Unknown question field key: {suggestion.field_key}")
-        if suggestion.field_key in output.unanswerable:
-            errors.append(f"Field key both suggested and unanswerable: {suggestion.field_key}")
+        if suggestion.field_key.root not in keys:
+            errors.append(f"Unknown question field key: {suggestion.field_key.root}")
+        if suggestion.field_key.root in unanswerable:
+            errors.append(f"Field key both suggested and unanswerable: {suggestion.field_key.root}")
         for evidence_id in suggestion.supporting_ids:
             if evidence_id not in evidence_ids_by_id:
                 errors.append(f"Unknown supporting evidence id: {evidence_id}")

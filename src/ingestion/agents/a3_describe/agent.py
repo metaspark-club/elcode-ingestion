@@ -6,10 +6,11 @@ from pydantic import ValidationError
 
 from ingestion.agents.a3_describe.checks import check_description
 from ingestion.agents.runner import run_structured
-from ingestion.contracts.envelope import SCHEMA_VERSION, ErrorCode, OperationType, Provenance
+from ingestion.contracts.envelope import ErrorCode
 from ingestion.contracts.photos import DescribePhotoInput, PhotoDescription
 from ingestion.operations.context import HandlerOutput, OperationContext
 from ingestion.operations.failure import OperationFailure
+from ingestion.operations.provenance import model_provenance
 from ingestion.operations.registry import OperationHandler
 from ingestion.ports.errors import FileTooLargeError, FileUnreadableError
 from ingestion.ports.files import FilePort
@@ -52,10 +53,11 @@ def make_describe_handler(
         try:
             inputs = DescribePhotoInput.model_validate(data)
         except ValidationError as exc:
-            raise OperationFailure(ErrorCode.INVALID_INPUT, "invalid input") from exc
+            raise OperationFailure(ErrorCode.INVALID_REQUEST, "invalid input") from exc
+        await ctx.set_stage("describing", 0)
         await ctx.raise_if_cancelled()
         try:
-            image = await files.read(inputs.file_ref, max_image_bytes)
+            image = await files.read(inputs.file_url.root, max_image_bytes)
         except FileTooLargeError as exc:
             raise OperationFailure(ErrorCode.FILE_TOO_LARGE, "File is too large") from exc
         except FileUnreadableError as exc:
@@ -88,14 +90,7 @@ def make_describe_handler(
         )
         return HandlerOutput(
             output=result.value.model_dump(mode="json"),
-            provenance=Provenance(
-                operation_type=OperationType.DESCRIBE_PHOTO,
-                implementation=prompt.ref,
-                model=result.model,
-                model_version=result.model_version,
-                schema_version=SCHEMA_VERSION,
-                input_hash=ctx.input_hash,
-            ),
+            provenance=model_provenance([result.call("describe_photo", prompt.ref)]),
         )
 
     return handler

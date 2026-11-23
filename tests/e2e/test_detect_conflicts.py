@@ -3,7 +3,6 @@
 import asyncio
 import json
 from pathlib import Path
-from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,6 +18,7 @@ from ingestion.operations.registry import OperationRegistry
 from ingestion.operations.worker import OperationWorker
 from ingestion.prompts.registry import PromptRegistry
 from ingestion.settings import Settings
+from tests.requests import OTHER_BRAND_ID, SECOND_SOURCE_ID, payload, pin
 
 
 @pytest.mark.parametrize(
@@ -32,6 +32,8 @@ from ingestion.settings import Settings
         "consistent",
         "injection",
         "too_many",
+        "missing_pin",
+        "wrong_source_pin",
         "duplicate",
         "cancelled",
     ],
@@ -91,45 +93,53 @@ def test_detect_conflicts_scenarios(scenario: str) -> None:
     store = InMemoryOperationStore()
     registry = OperationRegistry()
     prompts = PromptRegistry(Path(ingestion.prompts.__file__).parent)
-    registry.register(OperationType.DETECT_CONFLICTS, make_conflicts_handler(model, prompts))
+    registry.register(
+        OperationType.ingestion_detect_conflicts, make_conflicts_handler(model, prompts)
+    )
     app = create_app(
         Settings(service_secret=SecretStr("test-secret")),
         store=store,
         registry=registry,
         start_worker=False,
     )
-    payload: dict[str, Any] = {
-        "request_id": "request-1",
-        "operation_type": "detect_conflicts",
-        "brand_id": "brand-1",
-        "snapshot_id": "snapshot-1",
-        "input_hash": "hash-1",
-        "input": {"clusters": clusters},
-    }
+    pins = [pin(), pin(SECOND_SOURCE_ID)]
+    if scenario == "missing_pin":
+        pins.pop()
+    elif scenario == "wrong_source_pin":
+        statements[0]["source"] = OTHER_BRAND_ID
+    body = payload("detect_conflicts", {"clusters": clusters}, depends_on=pins)
     with TestClient(app, headers={"X-Service-Secret": "test-secret"}) as client:
-        response = client.post("/v1/operations", json=payload)
+        response = client.post("/v1/operations", json=body)
+        if scenario in {"too_many", "missing_pin", "wrong_source_pin"}:
+            assert response.status_code == 400
+            assert response.json()["code"] == "invalid_request"
+            assert asyncio.run(store.claim_next()) is None
+            return
         assert response.status_code == 202
         path = f"/v1/operations/{response.json()['operation_id']}"
         if scenario == "cancelled":
-            assert client.post(f"{path}/cancel").json()["status"] == "cancelled"
+            assert client.post(f"{path}/cancel").json()["state"] == "cancelled"
             assert asyncio.run(OperationWorker(store, registry).run_once()) is False
             assert not model.calls
             return
         assert asyncio.run(OperationWorker(store, registry).run_once()) is True
         state = client.get(path).json()
-        if scenario in {"too_many", "duplicate", "overlap"}:
-            assert state["status"] == "failed"
+        if scenario in {"duplicate", "overlap"}:
+            assert state["state"] == "failed"
             assert state["error"]["code"] == (
-                "invalid_output" if scenario == "overlap" else "invalid_input"
+                "invalid_output" if scenario == "overlap" else "invalid_request"
             )
             assert len(model.calls) == (2 if scenario == "overlap" else 0)
             return
-        assert state["status"] == "succeeded"
+        assert state["state"] == "succeeded"
         result = client.get(f"{path}/result").json()
-        assert result["provenance"]["implementation"] == "ingest.conflict_detector@1.1.0"
+        assert result["provenance"]["prompt_version"] == "ingest.conflict_detector@1.1.0"
         assert len(model.calls) == (
             2 if scenario in {"two_clusters", "unknown_id", "missing_id"} else 1
         )
+        calls = result["provenance"]["calls"]
+        assert len(calls) == len(clusters)
+        assert calls[0]["attempts"] == (2 if scenario in {"unknown_id", "missing_id"} else 1)
         if scenario == "consistent":
             assert result["output"]["results"] == [
                 {"cluster_id": "c1", "conflicts": [], "consistent": ["s1", "s2", "s3"]}

@@ -4,6 +4,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
+from elcode_contracts.models import ProvenanceCall
 from pydantic import BaseModel, ValidationError
 
 from ingestion.contracts.envelope import ErrorCode
@@ -17,6 +18,15 @@ class StructuredResult[T: BaseModel]:
     model: str
     model_version: str
     repaired: bool
+
+    def call(self, node: str, prompt: str, output_schema: str = "1.0.0") -> ProvenanceCall:
+        return ProvenanceCall(
+            node=node,
+            prompt=prompt,
+            model=f"{self.model}@{self.model_version}",
+            output_schema=output_schema,
+            attempts=2 if self.repaired else 1,
+        )
 
 
 async def run_structured[T: BaseModel](

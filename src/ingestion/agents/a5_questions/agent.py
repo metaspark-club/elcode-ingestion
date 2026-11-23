@@ -7,9 +7,10 @@ from pydantic import ValidationError
 from ingestion.agents.a5_questions.checks import check_questions
 from ingestion.agents.runner import run_structured
 from ingestion.contracts.brandwide import GenerateQuestionsInput, GenerateQuestionsOutput
-from ingestion.contracts.envelope import SCHEMA_VERSION, ErrorCode, OperationType, Provenance
+from ingestion.contracts.envelope import ErrorCode
 from ingestion.operations.context import HandlerOutput, OperationContext
 from ingestion.operations.failure import OperationFailure
+from ingestion.operations.provenance import model_provenance
 from ingestion.operations.registry import OperationHandler
 from ingestion.ports.model import ModelPort, ModelRequest, ModelResponse
 from ingestion.prompts.registry import PromptRegistry
@@ -35,12 +36,14 @@ def make_questions_handler(model: ModelPort, prompts: PromptRegistry) -> Operati
         try:
             inputs = GenerateQuestionsInput.model_validate(data)
         except ValidationError as exc:
-            raise OperationFailure(ErrorCode.INVALID_INPUT, "invalid input") from exc
+            raise OperationFailure(ErrorCode.INVALID_REQUEST, "invalid input") from exc
+        await ctx.set_stage("generating_questions", 0)
         sections = [
             f"Brand summary:\n{inputs.brand_summary}",
             "Gaps:\n"
             + "\n".join(
-                f"{gap.rank} | {gap.field_key} | {gap.why_it_matters} | {gap.known_context}"
+                f"{gap.rank} | {gap.field_key.root} | {gap.why_it_matters} | "
+                f"{gap.known_context or ''}"
                 for gap in sorted(inputs.gaps, key=lambda gap: gap.rank)
             ),
         ]
@@ -48,7 +51,8 @@ def make_questions_handler(model: ModelPort, prompts: PromptRegistry) -> Operati
             sections.append(
                 "Conflicts:\n"
                 + "\n".join(
-                    f"{conflict.topic} | {conflict.explanation} | {conflict.suggested_question}"
+                    f"{conflict.topic} | {conflict.explanation} | "
+                    f"{conflict.suggested_question or ''}"
                     for conflict in inputs.conflicts
                 )
             )
@@ -66,14 +70,7 @@ def make_questions_handler(model: ModelPort, prompts: PromptRegistry) -> Operati
         )
         return HandlerOutput(
             output=result.value.model_dump(mode="json"),
-            provenance=Provenance(
-                operation_type=OperationType.GENERATE_QUESTIONS,
-                implementation=prompt.ref,
-                model=result.model,
-                model_version=result.model_version,
-                schema_version=SCHEMA_VERSION,
-                input_hash=ctx.input_hash,
-            ),
+            provenance=model_provenance([result.call("generate_questions", prompt.ref)]),
         )
 
     return handler

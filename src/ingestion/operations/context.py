@@ -20,6 +20,9 @@ class OperationContext:
     input_hash: str
     store: OperationStore
 
+    async def set_stage(self, stage: str, progress_percent: int | None = None) -> None:
+        await self.store.set_stage(self.operation_id, stage, progress_percent)
+
     async def raise_if_cancelled(self) -> None:
         record = await self.store.get(self.operation_id)
         if record is None:

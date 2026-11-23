@@ -8,15 +8,17 @@ from ingestion.operations.failure import OperationFailure
 def build_embedding_text(item: EmbedItem, max_words: int = 1500) -> str:
     """Build the exact text to embed, capped at a word boundary."""
 
-    def scalar(name: str, *, required: bool = False) -> str:
-        value = item.fields.get(name, "")
+    def scalar(name: str, *, required: bool = False, fallback: str | None = None) -> str:
+        value = item.fields.root.get(name, "")
         result = " ".join(value.split()) if isinstance(value, str) else ""
+        if not result and fallback is not None:
+            result = scalar(fallback)
         if required and not result:
-            raise OperationFailure(ErrorCode.INVALID_INPUT, f"missing field: {name}")
+            raise OperationFailure(ErrorCode.INVALID_REQUEST, f"missing field: {name}")
         return result
 
     def entries(name: str, separator: str = ", ") -> str:
-        value = item.fields.get(name, [])
+        value = item.fields.root.get(name, [])
         if not isinstance(value, list):
             return ""
         normalized = (" ".join(entry.split()) for entry in value)
@@ -25,7 +27,7 @@ def build_embedding_text(item: EmbedItem, max_words: int = 1500) -> str:
     def optional(label: str, value: str, suffix: str = ".") -> str:
         return f" {label}: {value}{suffix}" if value else ""
 
-    if item.type == EmbedItemType.PASSAGE:
+    if item.type == EmbedItemType.passage:
         text = scalar("text", required=True)
         result = (
             "Document passage."
@@ -33,14 +35,14 @@ def build_embedding_text(item: EmbedItem, max_words: int = 1500) -> str:
             + optional("Source", scalar("document_type"))
             + f" {text}"
         )
-    elif item.type == EmbedItemType.EVIDENCE:
-        statement = scalar("statement", required=True)
-        kind = scalar("kind")
+    elif item.type == EmbedItemType.evidence:
+        statement = scalar("statement", required=True, fallback="text")
+        kind = scalar("type", fallback="kind")
         result = f"Evidence{f' ({kind})' if kind else ''}: {statement}" + optional(
             "Entities", entries("entities")
         )
-    elif item.type == EmbedItemType.PHOTO_DESCRIPTION:
-        description = scalar("description", required=True)
+    elif item.type == EmbedItemType.photo_description:
+        description = scalar("description", required=True, fallback="text")
         result = (
             f"Photo: {description}"
             + optional("Subjects", entries("subjects"))
@@ -48,7 +50,7 @@ def build_embedding_text(item: EmbedItem, max_words: int = 1500) -> str:
             + optional("Mood", scalar("mood"))
             + optional("Asset tags", entries("tags"))
         )
-    elif item.type == EmbedItemType.ASSET_RECORD:
+    elif item.type == EmbedItemType.asset_record:
         name = scalar("name", required=True)
         kind = scalar("kind")
         result = (
@@ -56,7 +58,7 @@ def build_embedding_text(item: EmbedItem, max_words: int = 1500) -> str:
             + optional("Tags", entries("tags"))
             + optional("Notes", scalar("notes"), "")
         )
-    elif item.type == EmbedItemType.ANSWER:
+    elif item.type == EmbedItemType.answer:
         question = scalar("question", required=True)
         answer = scalar("answer", required=True)
         result = f"Question: {question} Answer: {answer}"

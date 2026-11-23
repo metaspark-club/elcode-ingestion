@@ -10,111 +10,96 @@ import pytest
 from ingestion.contracts.envelope import (
     ErrorCode,
     OperationError,
-    OperationRequest,
-    OperationStatus,
-    OperationType,
+    OperationState,
     Provenance,
 )
 from ingestion.operations.memory_store import InMemoryOperationStore
 from ingestion.operations.store import RequestIdConflictError
-
-
-def request(request_id: str = "request-1", input_hash: str = "hash-1") -> OperationRequest:
-    return OperationRequest(
-        request_id=request_id,
-        operation_type=OperationType.PARSE_DOCUMENT,
-        brand_id="brand-1",
-        snapshot_id="snapshot-1",
-        input_hash=input_hash,
-        input={"text": "example"},
-    )
+from tests.requests import OTHER_HASH, stored_request
 
 
 async def same_request() -> None:
     store = InMemoryOperationStore()
-    first, created = await store.create(request())
-    second, created_again = await store.create(request())
+    first, created = await store.create(stored_request())
+    second, created_again = await store.create(stored_request())
     assert created and not created_again
     assert first.operation_id == second.operation_id
 
 
 async def conflicting_request() -> None:
     store = InMemoryOperationStore()
-    await store.create(request())
+    await store.create(stored_request())
     with pytest.raises(RequestIdConflictError):
-        await store.create(request(input_hash="different"))
+        await store.create(stored_request(input_hash=OTHER_HASH))
 
 
 async def claim_fifo() -> None:
     store = InMemoryOperationStore()
-    first, _ = await store.create(request())
-    second, _ = await store.create(request("request-2"))
+    first, _ = await store.create(stored_request())
+    second, _ = await store.create(stored_request("request-2"))
     for expected in (first.operation_id, second.operation_id):
         claimed = await store.claim_next()
         assert claimed is not None
         assert claimed.operation_id == expected
-        assert claimed.status == OperationStatus.RUNNING
+        assert claimed.status == OperationState.running
     assert await store.claim_next() is None
 
 
 async def cancel_queued() -> None:
     store = InMemoryOperationStore()
-    record, _ = await store.create(request())
+    record, _ = await store.create(stored_request())
     cancelled = await store.request_cancel(record.operation_id)
     assert cancelled is not None
-    assert cancelled.status == OperationStatus.CANCELLED
+    assert cancelled.status == OperationState.cancelled
     assert await store.claim_next() is None
 
 
 def provenance() -> Provenance:
-    return Provenance(
-        operation_type=OperationType.PARSE_DOCUMENT,
-        implementation="parser.text@1.0.0",
-        schema_version="1.0.0",
-        input_hash="hash-1",
+    return Provenance.model_validate(
+        {"prompt_version": None, "model": None, "pipeline_version": "parser.text@1.0.0"}
     )
 
 
 async def cancel_running_then_complete() -> None:
     store = InMemoryOperationStore()
-    record, _ = await store.create(request())
+    record, _ = await store.create(stored_request())
     await store.claim_next()
     pending = await store.request_cancel(record.operation_id)
     assert pending is not None
-    assert pending.status == OperationStatus.RUNNING and pending.cancel_requested
+    assert pending.status == OperationState.running and pending.cancel_requested
     cancelled = await store.complete(record.operation_id, {"text": "result"}, provenance())
-    assert cancelled.status == OperationStatus.CANCELLED
+    assert cancelled.status == OperationState.cancelled
     assert cancelled.result is None
 
 
 async def complete_running() -> None:
     store = InMemoryOperationStore()
-    record, _ = await store.create(request())
+    record, _ = await store.create(stored_request())
     await store.claim_next()
     completed = await store.complete(record.operation_id, {"text": "result"}, provenance())
-    assert completed.status == OperationStatus.SUCCEEDED
+    assert completed.status == OperationState.succeeded
     assert completed.result is not None
-    assert completed.result.operation_id == record.operation_id
-    assert completed.result.request_id == "request-1"
-    assert completed.result.snapshot_id == "snapshot-1"
-    assert completed.result.input_hash == "hash-1"
+    assert completed.result.operation_id.root == record.operation_id
+    assert completed.result.request_id == stored_request().request_id
+    assert completed.result.snapshot_id == stored_request().snapshot_id
+    assert completed.result.input_hash == stored_request().input_hash
     assert completed.result.output == {"text": "result"}
     assert completed.result.provenance == provenance()
 
 
 async def fail_running() -> None:
     store = InMemoryOperationStore()
-    record, _ = await store.create(request())
+    record, _ = await store.create(stored_request())
     await store.claim_next()
     error = OperationError(code=ErrorCode.INTERNAL, retryable=False, message="failed")
     failed = await store.fail(record.operation_id, error)
-    assert failed.status == OperationStatus.FAILED
+    assert failed.status == OperationState.failed
     assert failed.error == error
 
 
 async def complete_queued() -> None:
     store = InMemoryOperationStore()
-    record, _ = await store.create(request())
+    record, _ = await store.create(stored_request())
     with pytest.raises(ValueError, match="operation is not running"):
         await store.complete(record.operation_id, {}, provenance())
 
@@ -148,22 +133,22 @@ def test_recovery(name: str) -> None:
 
     async def run() -> None:
         store = InMemoryOperationStore()
-        first, _ = await store.create(request())
+        first, _ = await store.create(stored_request())
         if name == "other":
             await store.claim_next()
             await store.complete(first.operation_id, {}, provenance())
-            failed, _ = await store.create(request("failed"))
+            failed, _ = await store.create(stored_request("failed"))
             await store.claim_next()
             await store.fail(
                 failed.operation_id,
                 OperationError(code=ErrorCode.INTERNAL, retryable=False, message="failed"),
             )
-            queued, _ = await store.create(request("queued"))
+            queued, _ = await store.create(stored_request("queued"))
             assert await store.requeue_stale(0, 3) == 0
             for record, status in (
-                (queued, OperationStatus.QUEUED),
-                (failed, OperationStatus.FAILED),
-                (first, OperationStatus.SUCCEEDED),
+                (queued, OperationState.queued),
+                (failed, OperationState.failed),
+                (first, OperationState.succeeded),
             ):
                 current = await store.get(record.operation_id)
                 assert current is not None and current.status == status
@@ -185,17 +170,17 @@ def test_recovery(name: str) -> None:
         result = await store.get(first.operation_id)
         assert result is not None
         if name == "retry":
-            assert result.status == OperationStatus.QUEUED and result.claimed_at is None
+            assert result.status == OperationState.queued and result.claimed_at is None
             claimed = await store.claim_next()
             assert claimed is not None and claimed.attempts == 2
         elif name == "exhausted":
-            assert result.status == OperationStatus.FAILED
+            assert result.status == OperationState.failed
             assert result.error == OperationError(
-                code=ErrorCode.TIMEOUT, retryable=True, message="worker lost"
+                code=ErrorCode.TIMEOUT, retryable=False, message="worker lost"
             )
         elif name == "cancel":
-            assert result.status == OperationStatus.CANCELLED and result.result is None
+            assert result.status == OperationState.cancelled and result.result is None
         else:
-            assert result.status == OperationStatus.RUNNING
+            assert result.status == OperationState.running
 
     asyncio.run(run())

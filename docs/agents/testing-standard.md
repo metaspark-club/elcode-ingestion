@@ -10,7 +10,7 @@ Applies to every agent: the orchestrator, Claude subagents and OpenCode workers.
 |---|---|---|---|---|
 | 1 | **Static checks** | Type errors, dead code, style | mypy strict, ruff, Pydantic models at every boundary | Every gate run |
 | 2 | **Runtime guards** | Product invariants, in production too | Validators inside the code (`checks.py` next to each agent, `operations/guards.py`) | Every real request |
-| 3 | **Contract tests** | Integration with the app (Abdelrahman) | `tests/contract/`: every fixture in `contracts/` validates, and every operation's output validates against its result schema | Every gate run |
+| 3 | **Contract tests** | Integration with the app (Abdelrahman) | `tests/contract/`: shared invalid input fixtures are rejected, and every operation's output validates against its shared result schema | Every gate run |
 | 4 | **Scenario tests** | The behaviour of each operation end to end | `tests/e2e/test_<operation>.py`: one table-driven file per operation, run on fake models | Every gate run |
 | 5 | **Focused logic tests** | Tricky deterministic code only | `tests/unit/<area>/`, table-driven, plus `hypothesis` where the input space is large | Every gate run |
 | 6 | **Evals** | Output quality (extraction, classification, screening, descriptions, retrieval) | `evals/`: doc 12 §12 sets, scored by the harness | Before release and on prompt or model changes, not per PR |
