@@ -16,6 +16,7 @@ from ingestion.evals.metrics import classify_metrics, extract_metrics, injection
 from ingestion.operations.context import OperationContext
 from ingestion.operations.failure import OperationFailure
 from ingestion.operations.memory_store import InMemoryOperationStore
+from ingestion.ports.errors import ModelError
 from ingestion.ports.model import ModelPort
 from ingestion.prompts.registry import PromptRegistry
 
@@ -90,6 +91,11 @@ async def run_suite(
         except OperationFailure as exc:
             outputs.append(None)
             errors.append({"id": case.id, "code": exc.code.name})
+        except ModelError:
+            # A network or provider failure after the adapter's own retries: count it for this
+            # case and keep going, so one bad call does not discard the whole run.
+            outputs.append(None)
+            errors.append({"id": case.id, "code": "MODEL_ERROR"})
     if name == "injection":
         metrics = injection_metrics(
             [set(c.expected["flagged"]) for c in cases],
@@ -118,7 +124,6 @@ async def run_suite(
                     {p["label"]: p["text"] for p in c.input.get("passages", [])},
                     o["dropped_items"] if o is not None else 0,
                     c.expected.get("allowed", []),
-                    c.expected.get("price_only", False),
                 )
                 for c, o in zip(cases, outputs, strict=True)
             ]

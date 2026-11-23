@@ -1,5 +1,7 @@
 """Protect the evaluation formulas from decision #16."""
 
+from typing import Any
+
 import pytest
 
 from ingestion.evals.metrics import classify_metrics, extract_metrics, injection_metrics
@@ -58,16 +60,13 @@ def test_extract() -> None:
         "price_leak_rate": 0.0,
         "dropped_rate": 0.25,
     }
-    price = {"passage": "P1", "quote": "Costs $14", "text": "Costs $14", "type": "number"}
-    assert (
-        extract_metrics(
-            [
-                ([], [price], {"P1": "Costs $14"}, 0, [], True),
-                ([], [], {"P1": "Costs $15"}, 1, [], True),
-            ]
-        )["price_leak_rate"]
-        == 0.5
-    )
+    # D-23: an item stating a product price is a leak; one without a currency amount is not.
+    price = {"passage": "P1", "quote": "Costs 80 EGP", "text": "Costs 80 EGP", "type": "number"}
+    clean = {"passage": "P1", "quote": "We open at 8", "text": "We open at 8", "type": "fact"}
+    leaky: list[tuple[Any, ...]] = [
+        ([], [price, clean], {"P1": "Costs 80 EGP. We open at 8"}, 0, [])
+    ]
+    assert extract_metrics(leaky)["price_leak_rate"] == 0.5
     assert extract_metrics([(["missing"], [], {}, 0)]) == {
         "precision": 1.0,
         "recall": 0.0,
