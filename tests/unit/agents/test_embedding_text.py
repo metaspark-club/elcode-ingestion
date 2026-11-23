@@ -24,8 +24,8 @@ from ingestion.operations.failure import OperationFailure
         (EmbedItemType.PASSAGE, {"text": "text"}, "Document passage. text", 1500),
         (
             EmbedItemType.EVIDENCE,
-            {"statement": "statement", "kind": "price", "entities": ["Latte", "Mug"]},
-            "Evidence (price): statement Entities: Latte, Mug.",
+            {"statement": "statement", "kind": "fact", "entities": ["Latte", "Mug"]},
+            "Evidence (fact): statement Entities: Latte, Mug.",
             1500,
         ),
         (EmbedItemType.EVIDENCE, {"statement": "statement"}, "Evidence: statement", 1500),

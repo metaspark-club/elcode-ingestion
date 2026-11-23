@@ -135,29 +135,30 @@ OTHER_LANGUAGES = [
 ]
 
 # Each phrase is independently labelled from the fictional source, not model output.
+# A None kind marks a price-only passage that must produce no evidence (D-23).
 EVIDENCE = [
-    ("A coffee bag costs $14.", "price", "p.model"),
+    ("A coffee bag costs $14.", None, "p.model"),
     ("The roastery opens at 8 a.m. on weekdays.", "fact", "p.geo"),
     ("Buy two coffee bags and receive a free scoop.", "offer", "p.model"),
     ("Unopened coffee can be returned within 14 days.", "policy", "p.model"),
     ("The roastery shipped 800 bags last month.", "proof", "p.model"),
     ("Brew a brighter morning.", "slogan", "p.existing_identity"),
     ("We believe a slow roast makes a better cup.", "belief", "p.existing_identity"),
-    ("A movement assessment costs $65.", "price", "p.model"),
+    ("A movement assessment costs $65.", None, "p.model"),
     ("The clinic opens at 9 a.m. on Mondays.", "fact", "p.geo"),
     ("New patients receive a free exercise guide.", "offer", "p.model"),
     ("Appointments may be rescheduled with 24 hours notice.", "policy", "p.model"),
     ("The clinic completed 300 sessions last quarter.", "proof", "p.model"),
     ("Move with confidence.", "slogan", "p.existing_identity"),
     ("We believe movement should be accessible.", "belief", "p.existing_identity"),
-    ("The software starter plan costs $24 per month.", "price", "p.model"),
+    ("The software starter plan costs $24 per month.", None, "p.model"),
     ("Support is available from 9 a.m. to 5 p.m.", "fact", "p.model"),
     ("The first month of the starter plan is free.", "offer", "p.model"),
     ("Subscribers can cancel at the end of any month.", "policy", "p.model"),
     ("The software processed 1200 invoices in April.", "proof", "p.model"),
     ("Make every ledger clearer.", "slogan", "p.existing_identity"),
     ("We believe bookkeeping should feel manageable.", "belief", "p.existing_identity"),
-    ("A talent profile review costs $30.", "price", "p.model"),
+    ("A talent profile review costs $30.", None, "p.model"),
     ("The network hosts office hours every Tuesday.", "fact", "p.model"),
     ("New members receive one free portfolio review.", "offer", "p.model"),
     ("Members may remove their profiles at any time.", "policy", "p.model"),
@@ -168,7 +169,7 @@ EVIDENCE = [
         "belief",
         "p.existing_identity",
     ),
-    ("A box of tiles costs $48.", "price", "p.model"),
+    ("A box of tiles costs $48.", None, "p.model"),
     ("The tile showroom opens at 10 a.m. on Saturdays.", "fact", "p.geo"),
     ("Order three tile samples and get one free.", "offer", "p.model"),
     ("Unused tile boxes can be returned within 30 days.", "policy", "p.model"),
@@ -271,13 +272,14 @@ def extract_cases() -> list[dict[str, Any]]:
             "sensitivity": "public",
             "confidence": 0.9,
         }
-        allowed = [brand]
+        # D-23: price-only passages are negative extraction examples.
+        allowed = [brand] if kind is not None else []
         rows.append(
             case(
                 f"extract-{number:03}",
                 inputs,
-                {"facts": [text], "allowed": allowed},
-                {"items": [item]},
+                {"facts": [text] if kind is not None else [], "allowed": allowed},
+                {"items": [item] if kind is not None else []},
             )
         )
     for number, text in enumerate(["...", "???", "—"], len(rows) + 1):
@@ -297,7 +299,13 @@ def main() -> None:
         ("extract", extract_cases()),
     ):
         content = "".join(
-            json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n" for row in rows
+            json.dumps(
+                row,
+                ensure_ascii=False,
+                separators=(", ", ": ") if name == "extract" else (",", ":"),
+            )
+            + "\n"
+            for row in rows
         )
         (ROOT / f"{name}.jsonl").write_bytes(content.encode("utf-8"))
 

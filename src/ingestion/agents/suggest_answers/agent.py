@@ -23,7 +23,7 @@ def make_suggest_handler(model: ModelPort, prompts: PromptRegistry) -> Operation
         except ValidationError as exc:
             raise OperationFailure(ErrorCode.INVALID_INPUT, "invalid input") from exc
         await ctx.raise_if_cancelled()
-        prompt = prompts.get("ingest.answer_suggester@1.0.0")
+        prompt = prompts.get("ingest.answer_suggester@1.1.0")
         graph = make_graph(model, prompt, ctx)
         initial = cast(SuggestState, {"inputs": inputs, "errors": [], "attempts": 0})
         result = await graph.ainvoke(initial)

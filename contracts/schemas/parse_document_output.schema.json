@@ -117,13 +117,20 @@
       },
       "title": "Passages",
       "type": "array"
+    },
+    "text_coverage": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Text Coverage",
+      "type": "number"
     }
   },
   "required": [
     "passages",
     "language",
     "parser",
-    "page_count"
+    "page_count",
+    "text_coverage"
   ],
   "title": "ParsedDocument",
   "type": "object"

@@ -43,7 +43,7 @@ def test_headings() -> None:
         ["Services"],
         ["Services", "Pricing"],
     ]
-    assert result.parser == "parser.docling@1.0.0"
+    assert result.parser == "parser.docling@1.1.0"
 
 
 def test_table() -> None:

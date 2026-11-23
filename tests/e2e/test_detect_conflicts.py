@@ -126,7 +126,7 @@ def test_detect_conflicts_scenarios(scenario: str) -> None:
             return
         assert state["status"] == "succeeded"
         result = client.get(f"{path}/result").json()
-        assert result["provenance"]["implementation"] == "ingest.conflict_detector@1.0.0"
+        assert result["provenance"]["implementation"] == "ingest.conflict_detector@1.1.0"
         assert len(model.calls) == (
             2 if scenario in {"two_clusters", "unknown_id", "missing_id"} else 1
         )

@@ -25,6 +25,7 @@ class ParsedDocument(BaseModel):
     language: str
     parser: str
     page_count: int | None
+    text_coverage: float = Field(ge=0, le=1)
 
 
 @dataclass(frozen=True)

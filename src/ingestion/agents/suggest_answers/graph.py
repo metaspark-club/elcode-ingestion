@@ -55,6 +55,7 @@ def make_graph(
         ]
         evidence = [f"{e.id} | {e.source} | {e.text}" for e in state["selected"]]
         source = "Questions:\n" + "\n".join(questions) + "\nEvidence:\n" + "\n".join(evidence)
+        source += "\nKnown gaps (Decide later):\n" + "\n".join(state["inputs"].known_gaps)
         system, user = render_messages(prompt, {"source": source})
         if state["errors"]:
             errors = "\n".join(state["errors"])
@@ -85,7 +86,7 @@ def make_graph(
         output = state["draft"].value
         evidence = {e.id: e for e in state["selected"]}
         kept = []
-        unanswerable = list(dict.fromkeys(output.unanswerable))
+        unanswerable = list(dict.fromkeys([*output.unanswerable, *state["inputs"].known_gaps]))
         for suggestion in output.suggestions:
             single = SuggestAnswersOutput(
                 suggestions=[suggestion], unanswerable=output.unanswerable

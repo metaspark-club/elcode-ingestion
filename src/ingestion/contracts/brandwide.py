@@ -166,6 +166,7 @@ class EvidenceIn(_Strict):
 class SuggestAnswersInput(_Strict):
     questions: list[QuestionIn] = Field(min_length=1, max_length=5)
     evidence: list[EvidenceIn] = Field(min_length=1, max_length=40)
+    known_gaps: list[str] = Field(default_factory=list)
 
 
 class Suggestion(_Strict):

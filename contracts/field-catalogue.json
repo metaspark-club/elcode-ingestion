@@ -28,6 +28,13 @@
     "input": "long"
   },
   {
+    "key": "p.constraints.legal.disclaimers",
+    "label": "Disclaimers you must always include",
+    "section": "profile",
+    "tier": "C",
+    "input": "list"
+  },
+  {
     "key": "p.constraints.people_privacy",
     "label": "Can we publish photos of people? Do you have consent?",
     "section": "profile",

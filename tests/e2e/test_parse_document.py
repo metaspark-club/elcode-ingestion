@@ -15,8 +15,10 @@ from ingestion.operations.memory_store import InMemoryOperationStore
 from ingestion.operations.parse_document import make_parse_document_handler
 from ingestion.operations.registry import OperationRegistry
 from ingestion.operations.worker import OperationWorker
+from ingestion.parsing.docling_parser import DoclingParser
 from ingestion.parsing.passages import ParseLimits
 from ingestion.parsing.text_parser import TextParser
+from ingestion.ports.parser import DocumentParser
 from ingestion.settings import Settings
 
 
@@ -30,6 +32,32 @@ class TrackingFiles(InMemoryFiles):
         return await super().read(file_ref, max_bytes)
 
 
+def partial_text_pdf() -> bytes:
+    """Architecture §7 fixture: one text page followed by one empty page."""
+    stream = b"BT /F1 12 Tf 72 720 Td (First paragraph. Second paragraph.) Tj ET"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        f"<< /Length {len(stream)} >>\nstream\n".encode() + stream + b"\nendstream",
+    ]
+    content = b"%PDF-1.4\n"
+    offsets = [0]
+    for number, obj in enumerate(objects, 1):
+        offsets.append(len(content))
+        content += f"{number} 0 obj\n".encode() + obj + b"\nendobj\n"
+    xref = len(content)
+    content += f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode()
+    content += b"".join(f"{offset:010d} 00000 n \n".encode() for offset in offsets[1:])
+    content += (
+        f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    )
+    return content
+
+
 @pytest.mark.parametrize(
     ("scenario", "error"),
     [
@@ -40,18 +68,27 @@ class TrackingFiles(InMemoryFiles):
         ("empty", "no_text_layer"),
         ("passage_limit", "limit_exceeded"),
         ("invalid", "invalid_input"),
+        ("text", None),
+        ("both", "invalid_input"),
+        ("neither", "invalid_input"),
+        ("partial_pdf", None),
         ("cancel", None),
     ],
 )
 def test_parse_document_scenarios(scenario: str, error: str | None) -> None:
     """Protect parser errors, limit guards, cancellation, and provenance (#9, rule 6)."""
     content = b"# Heading\n\nFirst paragraph.\n\nSecond paragraph."
+    parsers: list[DocumentParser] = [TextParser()]
+    if scenario == "partial_pdf":
+        pytest.importorskip("docling")
+        content = partial_text_pdf()
+        parsers.append(DoclingParser())
     files = TrackingFiles({"file-1": b"" if scenario == "empty" else content})
     store = InMemoryOperationStore()
     registry = OperationRegistry()
     handler = make_parse_document_handler(
         files,
-        [TextParser()],
+        parsers,
         limits=ParseLimits(max_passages=1) if scenario == "passage_limit" else ParseLimits(),
         max_file_bytes=10 if scenario == "too_large" else 20_000_000,
     )
@@ -76,6 +113,14 @@ def test_parse_document_scenarios(scenario: str, error: str | None) -> None:
     }
     if scenario == "invalid":
         del payload["input"]["file_ref"]
+    elif scenario == "text":
+        payload["input"] = {"text": content.decode()}
+    elif scenario == "both":
+        payload["input"]["text"] = content.decode()
+    elif scenario == "neither":
+        payload["input"] = {}
+    elif scenario == "partial_pdf":
+        payload["input"]["mime_type"] = "application/pdf"
     app = create_app(
         Settings(service_secret=SecretStr("test-secret")),
         store=store,
@@ -100,8 +145,19 @@ def test_parse_document_scenarios(scenario: str, error: str | None) -> None:
             response = client.get(f"{path}/result")
             assert response.status_code == 200
             result = response.json()
+            if scenario == "partial_pdf":
+                assert result["output"]["page_count"] == 2
+                assert result["output"]["text_coverage"] == 0.5
+                assert "First paragraph." in result["output"]["passages"][0]["text"]
+                return
             passages = result["output"]["passages"]
             assert len(passages) == 2
             assert [p["locator"]["heading_path"] for p in passages] == [["Heading"], ["Heading"]]
-            assert result["provenance"]["implementation"] == "parser.text@1.0.0"
+            assert result["provenance"]["implementation"] == "parser.text@1.1.0"
             assert result["provenance"]["input_hash"] == payload["input_hash"]
+            assert result["output"]["text_coverage"] == 1.0
+            if scenario == "text":
+                # Architecture §6: replacement text uses TXT chunking without reading a file.
+                assert not files.read_called
+                assert result["output"]["page_count"] == 1
+                assert [p["text"] for p in passages] == ["First paragraph.", "Second paragraph."]
