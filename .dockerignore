@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!.dockerignore
+!pyproject.toml
+!uv.lock
+!src/
+!src/**
+!contracts/
+!contracts/field-catalogue.json
+**/__pycache__/
+**/*.py[cod]
+**/.env
+**/.env.*

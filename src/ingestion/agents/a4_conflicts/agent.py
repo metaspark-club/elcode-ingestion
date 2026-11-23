@@ -46,7 +46,7 @@ def make_conflicts_handler(model: ModelPort, prompts: PromptRegistry) -> Operati
         if len(ids) != len(set(ids)):
             raise OperationFailure(ErrorCode.INVALID_INPUT, "invalid input")
 
-        prompt = prompts.get("ingest.conflict_detector@1.0.0")
+        prompt = prompts.get("ingest.conflict_detector@1.1.0")
         results: list[ClusterResult] = []
         last_model = ""
         last_model_version = ""

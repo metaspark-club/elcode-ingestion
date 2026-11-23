@@ -87,7 +87,6 @@ class EvidenceKind(StrEnum):
     FACT = "fact"
     NUMBER = "number"
     OFFER = "offer"
-    PRICE = "price"
     POLICY = "policy"
     PROOF = "proof"
     QUOTE = "quote"
@@ -147,7 +146,7 @@ OPERATION_MODELS: dict[str, type[BaseModel]] = {
 
 class ExtractEvidenceResult(_Strict):
     """What the operation returns: verified items plus how many the model produced that failed
-    verification (fabricated quote, quote over 25 words) and were dropped."""
+    verification (price, fabricated quote, quote over 25 words) and were dropped."""
 
     items: list[EvidenceItem]
     dropped_items: int = Field(ge=0)

@@ -1,0 +1,1 @@
+{"id": "ingest.answer_suggester", "version": "1.1.0", "description": "Suggest evidence-grounded answers while respecting Decide later fields", "variables": ["source"], "untrusted": ["source"]}

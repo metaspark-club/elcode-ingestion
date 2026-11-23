@@ -39,6 +39,7 @@ def suggestion(key: str, answer: str, evidence_id: str) -> dict[str, Any]:
         "unsupported",
         "number",
         "unanswerable",
+        "known_gap",
         "selection",
         "invalid_output",
         "injection",
@@ -102,13 +103,16 @@ def test_suggest_answers_scenarios(scenario: str) -> None:
         registry=registry,
         start_worker=False,
     )
+    data: dict[str, Any] = {"questions": questions, "evidence": evidence}
+    if scenario == "known_gap":
+        data["known_gaps"] = ["coffee", "s4.pricing_policy"]
     payload = {
         "request_id": "request-1",
         "operation_type": "suggest_answers",
         "brand_id": "brand-1",
         "snapshot_id": "snapshot-1",
         "input_hash": "hash-1",
-        "input": {"questions": questions, "evidence": evidence},
+        "input": data,
     }
     with TestClient(app, headers={"X-Service-Secret": "test-secret"}) as client:
         response = client.post("/v1/operations", json=payload)
@@ -130,7 +134,7 @@ def test_suggest_answers_scenarios(scenario: str) -> None:
             return
         assert state["status"] == "succeeded"
         result = client.get(f"{path}/result").json()
-        assert result["provenance"]["implementation"] == "ingest.answer_suggester@1.0.0"
+        assert result["provenance"]["implementation"] == "ingest.answer_suggester@1.1.0"
         assert len(model.calls) == (2 if scenario in {"unknown_id", "unsupported", "number"} else 1)
         actual = result["output"]
         if scenario == "happy":
@@ -145,6 +149,13 @@ def test_suggest_answers_scenarios(scenario: str) -> None:
             assert actual["dropped_suggestions"] == 1
         elif scenario == "unanswerable":
             assert actual["unanswerable"] == ["hours"]
+        elif scenario == "known_gap":
+            # D-12/D-26: Decide later overrides even a supported model suggestion.
+            assert actual["suggestions"] == [suggestion("hours", "Open daily", "E2")]
+            assert actual["unanswerable"] == ["coffee", "s4.pricing_policy"]
+            assert actual["dropped_suggestions"] == 1
+            assert "Known gaps" in model.calls[0].user
+            assert "s4.pricing_policy" in model.calls[0].user
         elif scenario == "selection":
             assert sum(f"EV{i:02d} |" in model.calls[0].user for i in range(40)) <= 8
         elif scenario == "injection":

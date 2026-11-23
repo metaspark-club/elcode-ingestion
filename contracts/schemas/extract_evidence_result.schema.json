@@ -63,7 +63,6 @@
         "fact",
         "number",
         "offer",
-        "price",
         "policy",
         "proof",
         "quote",
@@ -106,7 +105,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "What the operation returns: verified items plus how many the model produced that failed\nverification (fabricated quote, quote over 25 words) and were dropped.",
+  "description": "What the operation returns: verified items plus how many the model produced that failed\nverification (price, fabricated quote, quote over 25 words) and were dropped.",
   "properties": {
     "dropped_items": {
       "minimum": 0,

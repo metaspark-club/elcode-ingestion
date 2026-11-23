@@ -1,5 +1,37 @@
 {
   "additionalProperties": false,
+  "oneOf": [
+    {
+      "properties": {
+        "file_ref": {
+          "type": "string"
+        },
+        "mime_type": {
+          "type": "string"
+        },
+        "text": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "file_ref",
+        "mime_type"
+      ]
+    },
+    {
+      "properties": {
+        "file_ref": {
+          "type": "null"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    }
+  ],
   "properties": {
     "file_name": {
       "anyOf": [
@@ -14,21 +46,46 @@
       "title": "File Name"
     },
     "file_ref": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
       "description": "Opaque reference the FilePort can read.",
-      "minLength": 1,
-      "title": "File Ref",
-      "type": "string"
+      "title": "File Ref"
     },
     "mime_type": {
-      "minLength": 1,
-      "title": "Mime Type",
-      "type": "string"
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Mime Type"
+    },
+    "text": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Text"
     }
   },
-  "required": [
-    "file_ref",
-    "mime_type"
-  ],
   "title": "ParseDocumentInput",
   "type": "object"
 }

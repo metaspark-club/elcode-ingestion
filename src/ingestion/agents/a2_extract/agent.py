@@ -4,7 +4,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from ingestion.agents.a2_extract.checks import check_extraction, verify_quotes
+from ingestion.agents.a2_extract.checks import ExtractEvidenceReply, check_extraction, verify_quotes
 from ingestion.agents.catalogue import Catalogue, load_catalogue
 from ingestion.agents.runner import run_structured
 from ingestion.contracts.envelope import SCHEMA_VERSION, ErrorCode, OperationType, Provenance
@@ -36,7 +36,7 @@ def make_extract_handler(
         source = "\n\n".join(
             f"[{p.label}{' | ' + p.locator if p.locator else ''}] {p.text}" for p in inputs.passages
         )
-        prompt = prompts.get("ingest.doc_extractor@1.0.0")
+        prompt = prompts.get("ingest.doc_extractor@1.1.0")
         system, user = render_messages(
             prompt,
             {"field_catalogue": fields.lines(inputs.section_hints or None), "source": source},
@@ -46,10 +46,11 @@ def make_extract_handler(
             ModelRequest(
                 system=system, user=user, json_schema=ExtractEvidenceOutput.model_json_schema()
             ),
-            ExtractEvidenceOutput,
+            ExtractEvidenceReply,
             check=lambda output: check_extraction(inputs.passages, output, fields),
         )
         kept, dropped = verify_quotes(inputs.passages, result.value)
+        dropped += result.value.dropped_prices
         return HandlerOutput(
             output=ExtractEvidenceResult(items=kept, dropped_items=dropped).model_dump(mode="json"),
             provenance=Provenance(

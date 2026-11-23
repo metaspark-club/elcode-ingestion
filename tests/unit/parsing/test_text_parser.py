@@ -38,7 +38,7 @@ def test_text_parser(data: bytes, scenario: str) -> None:
         return
 
     result = parse_text(data)
-    assert result.parser == "parser.text@1.0.0"
+    assert result.parser == "parser.text@1.1.0"
     assert result.page_count is None
     if scenario == "headings":
         assert [p.ordinal for p in result.passages] == [1, 2]

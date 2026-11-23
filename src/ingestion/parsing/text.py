@@ -57,6 +57,7 @@ def parse_text(data: bytes, limits: ParseLimits = _DEFAULT_LIMITS) -> ParsedDocu
     return ParsedDocument(
         passages=passages,
         language=detect_language(text),
-        parser="parser.text@1.0.0",
+        parser="parser.text@1.1.0",
         page_count=None,
+        text_coverage=1.0,
     )

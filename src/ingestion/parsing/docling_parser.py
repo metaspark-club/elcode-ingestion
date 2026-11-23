@@ -21,7 +21,8 @@ class DoclingParser:
 
     def parse(self, data: bytes, limits: ParseLimits) -> ParsedDocument:
         try:
-            from docling.document_converter import DocumentConverter
+            from docling.datamodel.base_models import InputFormat
+            from docling.document_converter import DocumentConverter, NativePdfFormatOption
             from docling_core.types.doc import (
                 DocItemLabel,
                 SectionHeaderItem,
@@ -36,7 +37,11 @@ class DoclingParser:
             with TemporaryDirectory() as directory:
                 path = Path(directory) / f"document{suffix}"
                 path.write_bytes(data)
-                document = DocumentConverter().convert(path).document
+                # Native PDF text only: OCR would hide scanned-page gaps and run models.
+                converter = DocumentConverter(
+                    format_options={InputFormat.PDF: NativePdfFormatOption()}
+                )
+                document = converter.convert(path).document
         except Exception:
             raise OperationFailure(
                 ErrorCode.FILE_UNREADABLE, "Document could not be read"
@@ -50,7 +55,16 @@ class DoclingParser:
         headings: list[tuple[int, str]] = []
         paragraph = 0
         table = 0
+        text_pages: set[int] = set()
         for item, _ in document.iterate_items():
+            if isinstance(item, TableItem):
+                text = item.export_to_markdown(doc=document)
+            elif isinstance(item, TextItem):
+                text = item.text
+            else:
+                continue
+            if text.strip():
+                text_pages.update(prov.page_no for prov in item.prov)
             if isinstance(item, SectionHeaderItem):
                 headings = [(level, text) for level, text in headings if level < item.level]
                 headings.append((item.level, item.text))
@@ -63,7 +77,7 @@ class DoclingParser:
                 table += 1
                 blocks.append(
                     Block(
-                        item.export_to_markdown(doc=document),
+                        text,
                         Locator(page=page, heading_path=heading_path, table=table),
                     )
                 )
@@ -85,6 +99,11 @@ class DoclingParser:
         return ParsedDocument(
             passages=passages,
             language=detect_language(" ".join(p.text for p in passages)),
-            parser="parser.docling@1.0.0",
+            parser="parser.docling@1.1.0",
             page_count=page_count,
+            text_coverage=(
+                len(text_pages.intersection(document.pages)) / page_count
+                if suffix == ".pdf" and page_count is not None
+                else 1.0
+            ),
         )

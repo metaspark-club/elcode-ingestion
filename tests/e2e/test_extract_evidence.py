@@ -39,6 +39,7 @@ def item(passage: str, quote: str, key: str = "p.approval") -> dict[str, Any]:
     [
         "happy",
         "fabricated",
+        "price",
         "long_quote",
         "unknown_passage",
         "unknown_key",
@@ -63,6 +64,11 @@ def test_extract_scenarios(scenario: str) -> None:
     script = [json.dumps({"items": items})]
     if scenario == "fabricated":
         items[1]["quote"] = "Invented"
+    elif scenario == "price":
+        passages[0]["text"] += " Coffee costs $14."
+        price = item("P1", "Coffee costs $14.")
+        price["kind"] = "price"
+        items.append(price)
     elif scenario == "long_quote":
         quote = " ".join(f"word{i}" for i in range(30))
         passages[0]["text"] = quote
@@ -126,9 +132,14 @@ def test_extract_scenarios(scenario: str) -> None:
         assert state["status"] == "succeeded"
         result = client.get(f"{path}/result").json()
         output = result["output"]
-        assert result["provenance"]["implementation"] == "ingest.doc_extractor@1.0.0"
+        assert result["provenance"]["implementation"] == "ingest.doc_extractor@1.1.0"
         assert len(model.calls) == (2 if scenario == "unknown_passage" else 1)
-        if scenario == "fabricated":
+        if scenario == "price":
+            # D-23: stale model replies cannot turn product prices into evidence.
+            assert len(output["items"]) == 3
+            assert all(evidence["kind"] != "price" for evidence in output["items"])
+            assert output["dropped_items"] == 1
+        elif scenario == "fabricated":
             assert len(output["items"]) == 2
             assert output["dropped_items"] == 1
         elif scenario == "long_quote":

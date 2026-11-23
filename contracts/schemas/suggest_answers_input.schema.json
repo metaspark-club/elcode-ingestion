@@ -83,6 +83,13 @@
       "title": "Evidence",
       "type": "array"
     },
+    "known_gaps": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Known Gaps",
+      "type": "array"
+    },
     "questions": {
       "items": {
         "$ref": "#/$defs/QuestionIn"
