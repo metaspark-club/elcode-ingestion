@@ -12,7 +12,11 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "alembic",
     "langgraph",
+    "elcode-contracts==0.3.0",
 ]
+
+[tool.uv.sources]
+elcode-contracts = { path = "vendor/elcode-contracts/python" }
 
 [project.optional-dependencies]
 docling = ["docling>=2"]
@@ -30,6 +34,7 @@ packages = ["src/ingestion"]
 
 [tool.ruff]
 line-length = 100
+extend-exclude = ["vendor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
@@ -42,6 +47,10 @@ files = ["src", "tests"]
 module = ["docling.*", "docling_core.*", "docx.*", "sentence_transformers.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+module = ["elcode_contracts.*"]
+ignore_errors = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

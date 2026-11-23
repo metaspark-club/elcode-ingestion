@@ -18,6 +18,7 @@ from ingestion.operations.memory_store import InMemoryOperationStore
 from ingestion.operations.registry import OperationRegistry
 from ingestion.operations.worker import OperationWorker
 from ingestion.settings import Settings
+from tests.requests import payload
 
 
 @pytest.mark.parametrize(
@@ -48,7 +49,7 @@ def test_embed_texts_scenarios(scenario: str) -> None:
         return await handler(ctx, data)
 
     registry.register(
-        OperationType.EMBED_TEXTS, cancel_before_run if scenario == "cancel" else handler
+        OperationType.ingestion_embed_texts, cancel_before_run if scenario == "cancel" else handler
     )
     app = create_app(
         Settings(service_secret=SecretStr("test-secret")),
@@ -56,34 +57,32 @@ def test_embed_texts_scenarios(scenario: str) -> None:
         registry=registry,
         start_worker=False,
     )
-    payload = {
-        "request_id": "request-1",
-        "operation_type": "embed_texts",
-        "brand_id": "brand-1",
-        "snapshot_id": "snapshot-1",
-        "input_hash": "hash-1",
-        "input": {"items": items},
-    }
+    body = payload("embed_texts", {"items": items}, depends_on=[])
     with TestClient(app, headers={"X-Service-Secret": "test-secret"}) as client:
-        response = client.post("/v1/operations", json=payload)
+        response = client.post("/v1/operations", json=body)
+        if scenario == "limit":
+            assert response.status_code == 400
+            assert response.json()["code"] == "invalid_request"
+            assert asyncio.run(store.claim_next()) is None
+            return
         assert response.status_code == 202
         path = f"/v1/operations/{response.json()['operation_id']}"
         assert asyncio.run(OperationWorker(store, registry).run_once())
         state = client.get(path).json()
-        if scenario in ("missing", "duplicate", "limit", "dimensions"):
-            assert state["status"] == "failed"
+        if scenario in ("missing", "duplicate", "dimensions"):
+            assert state["state"] == "failed"
             assert state["error"]["code"] == (
-                "internal" if scenario == "dimensions" else "invalid_input"
+                "internal" if scenario == "dimensions" else "invalid_request"
             )
             if scenario == "dimensions":
                 assert state["error"]["message"] == "embedding dimension mismatch"
             if scenario == "missing":
                 assert not embedder.calls
         elif scenario == "cancel":
-            assert state["status"] == "cancelled"
+            assert state["state"] == "cancelled"
             assert not embedder.calls
         else:
-            assert state["status"] == "succeeded"
+            assert state["state"] == "succeeded"
             result = client.get(f"{path}/result").json()
             assert [entry["item_id"] for entry in result["output"]["results"]] == [
                 item["item_id"] for item in items
@@ -98,7 +97,8 @@ def test_embed_texts_scenarios(scenario: str) -> None:
                     for entry in result["output"]["results"]
                     for value in entry["vector"]
                 )
-                assert result["provenance"]["model"] == "fake-embedding"
-                assert result["provenance"]["implementation"] == "embedding.templates@1.0.0"
+                assert result["provenance"]["model"] == "fake-embedding@1"
+                assert result["provenance"]["calls"][0]["prompt"] is None
             else:
+                assert len(result["provenance"]["calls"]) == 2
                 assert [len(batch) for batch in embedder.calls] == [32, 8]

@@ -1,13 +1,16 @@
 """Run datasets through the actual operation handlers."""
 
+import json
 from dataclasses import dataclass
+from hashlib import sha256
 from typing import Any
+from uuid import NAMESPACE_URL, uuid5
 
 from ingestion.adapters.fakes.model import ScriptedModel
 from ingestion.agents.a1_classify.agent import make_classify_handler
 from ingestion.agents.a2_extract.agent import make_extract_handler
 from ingestion.agents.a8_screen.agent import make_screen_handler
-from ingestion.contracts.envelope import OperationRequest, OperationType
+from ingestion.contracts.envelope import SCHEMA_VERSION, OperationRequest, OperationType
 from ingestion.evals.datasets import EvalCase
 from ingestion.evals.metrics import classify_metrics, extract_metrics, injection_metrics
 from ingestion.operations.context import OperationContext
@@ -25,13 +28,47 @@ class SuiteResult:
     case_count: int
 
 
+async def eval_context(
+    store: InMemoryOperationStore, operation: OperationType, case_id: str, data: dict[str, Any]
+) -> OperationContext:
+    request = OperationRequest.model_validate(
+        {
+            "schema_version": SCHEMA_VERSION,
+            "request_id": str(uuid5(NAMESPACE_URL, case_id)),
+            "operation_type": operation,
+            "brand_id": str(uuid5(NAMESPACE_URL, "eval-brand")),
+            "snapshot_id": str(uuid5(NAMESPACE_URL, "eval-snapshot")),
+            "input_hash": "sha256:"
+            + sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "depends_on": [
+                {
+                    "record_type": "source_revision",
+                    "record_id": str(uuid5(NAMESPACE_URL, "eval-source")),
+                    "revision": 1,
+                }
+            ],
+            "input": data,
+        }
+    )
+    record, _ = await store.create(request)
+    await store.claim_next()
+    return OperationContext(
+        record.operation_id,
+        request.request_id.root,
+        request.brand_id.root,
+        request.snapshot_id.root,
+        request.input_hash.root,
+        store,
+    )
+
+
 async def run_suite(
     name: str, cases: list[EvalCase], model: ModelPort | None, prompts: PromptRegistry
 ) -> SuiteResult:
     factories = {
-        "injection": (OperationType.SCREEN_PASSAGES, make_screen_handler),
-        "classify": (OperationType.CLASSIFY_SOURCE, make_classify_handler),
-        "extract": (OperationType.EXTRACT_EVIDENCE, make_extract_handler),
+        "injection": (OperationType.ingestion_screen_passages, make_screen_handler),
+        "classify": (OperationType.ingestion_classify_source, make_classify_handler),
+        "extract": (OperationType.ingestion_extract_evidence, make_extract_handler),
     }
     if name not in factories:
         raise ValueError(f"unknown suite: {name}")
@@ -46,18 +83,7 @@ async def run_suite(
         else:
             case_model = model
         store = InMemoryOperationStore()
-        request = OperationRequest(
-            request_id=case.id,
-            operation_type=operation,
-            brand_id="eval-brand",
-            snapshot_id="eval-snapshot",
-            input_hash="eval",
-            input=case.input,
-        )
-        record, _ = await store.create(request)
-        ctx = OperationContext(
-            record.operation_id, case.id, "eval-brand", "eval-snapshot", "eval", store
-        )
+        ctx = await eval_context(store, operation, case.id, case.input)
         try:
             output = await factory(case_model, prompts)(ctx, case.input)
             outputs.append(output.output)
@@ -92,6 +118,7 @@ async def run_suite(
                     {p["label"]: p["text"] for p in c.input.get("passages", [])},
                     o["dropped_items"] if o is not None else 0,
                     c.expected.get("allowed", []),
+                    c.expected.get("price_only", False),
                 )
                 for c, o in zip(cases, outputs, strict=True)
             ]

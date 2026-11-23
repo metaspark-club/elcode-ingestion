@@ -49,7 +49,7 @@ class DoclingParser:
 
         page_count = len(document.pages) or None
         if page_count is not None and page_count > limits.max_pages:
-            raise OperationFailure(ErrorCode.LIMIT_EXCEEDED, "Too many pages")
+            raise OperationFailure(ErrorCode.FILE_TOO_LARGE, "Too many pages")
 
         blocks: list[Block] = []
         headings: list[tuple[int, str]] = []

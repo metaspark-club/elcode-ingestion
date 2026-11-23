@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     Integer,
     MetaData,
+    String,
     Table,
     Text,
     func,
@@ -31,6 +32,8 @@ operations = Table(
     Column("result", JSONB, nullable=True),
     Column("error", JSONB, nullable=True),
     Column("claimed_at", DateTime(timezone=True), nullable=True),
+    Column("stage", String(64), nullable=True),
+    Column("progress_percent", Integer, nullable=True),
     Column("attempts", Integer, nullable=False, server_default="0"),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
@@ -48,6 +51,12 @@ def build_engine(settings: Settings) -> AsyncEngine:
 async def create_schema(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         await connection.run_sync(metadata.create_all)
+        await connection.execute(
+            text("ALTER TABLE operations ADD COLUMN IF NOT EXISTS stage varchar(64)")
+        )
+        await connection.execute(
+            text("ALTER TABLE operations ADD COLUMN IF NOT EXISTS progress_percent integer")
+        )
         await connection.execute(
             text("ALTER TABLE operations ADD COLUMN IF NOT EXISTS claimed_at timestamptz")
         )

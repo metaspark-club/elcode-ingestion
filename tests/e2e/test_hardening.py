@@ -15,26 +15,17 @@ from ingestion.operations.memory_store import InMemoryOperationStore
 from ingestion.operations.registry import OperationRegistry
 from ingestion.operations.worker import OperationWorker
 from ingestion.settings import Settings
+from tests.requests import SOURCE_ID, payload
 
 HEADERS = {"X-Service-Secret": "test-secret"}
-PAYLOAD = {
-    "request_id": "request-1",
-    "operation_type": "parse_document",
-    "brand_id": "brand-1",
-    "snapshot_id": "snapshot-1",
-    "input_hash": "hash-1",
-    "input": {"text": "PRIVATE-BRAND-TEXT"},
-}
+PAYLOAD = payload("parse_document", {"text": "PRIVATE-BRAND-TEXT", "source_revision_id": SOURCE_ID})
 
 
 async def success(context: OperationContext, data: dict[str, Any]) -> HandlerOutput:
     return HandlerOutput(
         output=data,
-        provenance=Provenance(
-            operation_type=OperationType.PARSE_DOCUMENT,
-            implementation="test.echo@1.0.0",
-            schema_version="1.0.0",
-            input_hash=context.input_hash,
+        provenance=Provenance.model_validate(
+            {"prompt_version": None, "model": None, "pipeline_version": "test.echo@1.0.0"}
         ),
     )
 
@@ -52,7 +43,9 @@ def test_hardening(
     """Protect logs, aggregate metrics, shared-secret access and pre-read size rejection."""
     store = InMemoryOperationStore()
     registry = OperationRegistry()
-    registry.register(OperationType.PARSE_DOCUMENT, crash if scenario == "private" else success)
+    registry.register(
+        OperationType.ingestion_parse_document, crash if scenario == "private" else success
+    )
     settings = Settings(
         service_secret=SecretStr("test-secret"),
         max_request_bytes=100 if scenario in {"limit", "streamed", "health"} else 5_000_000,
@@ -71,11 +64,9 @@ def test_hardening(
             )
             assert response.status_code == 413
             assert response.json() == {
-                "error": {
-                    "code": "invalid_input",
-                    "retryable": False,
-                    "message": "request too large",
-                }
+                "code": "file_too_large",
+                "retryable": False,
+                "message": "request too large",
             }
             assert asyncio.run(store.claim_next()) is None
         elif scenario == "streamed":
@@ -92,7 +83,11 @@ def test_hardening(
                 response = client.get("/v1/metrics", headers=HEADERS)
                 assert response.status_code == 200
                 assert response.json()["operations_total"] == [
-                    {"operation_type": "parse_document", "status": "succeeded", "count": 1}
+                    {
+                        "operation_type": "ingestion.parse_document",
+                        "status": "succeeded",
+                        "count": 1,
+                    }
                 ]
             else:
                 assert "PRIVATE-BRAND-TEXT" not in caplog.text

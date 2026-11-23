@@ -8,7 +8,7 @@ import pytest
 
 from ingestion.contracts.envelope import (
     OperationRequest,
-    OperationStatus,
+    OperationState,
     OperationType,
     Provenance,
 )
@@ -17,6 +17,7 @@ from ingestion.operations.memory_store import InMemoryOperationStore
 from ingestion.operations.registry import OperationRegistry
 from ingestion.operations.store import OperationRecord
 from ingestion.operations.worker import OperationWorker
+from tests.requests import stored_request
 
 
 @pytest.mark.parametrize("scenario", ["store", "handler", "secret", "recovery"])
@@ -43,25 +44,19 @@ def test_worker_resilience(scenario: str, caplog: pytest.LogCaptureFixture) -> N
             finished.set()
             return HandlerOutput(
                 output={},
-                provenance=Provenance(
-                    operation_type=OperationType.PARSE_DOCUMENT,
-                    implementation="test@1.0.0",
-                    schema_version="1.0.0",
-                    input_hash="hash",
+                provenance=Provenance.model_validate(
+                    {
+                        "prompt_version": None,
+                        "model": None,
+                        "pipeline_version": "test@1.0.0",
+                    }
                 ),
             )
 
-        registry.register(OperationType.PARSE_DOCUMENT, handler)
+        registry.register(OperationType.ingestion_parse_document, handler)
 
         def request(key: str, fail: bool = False) -> OperationRequest:
-            return OperationRequest(
-                request_id=key,
-                operation_type=OperationType.PARSE_DOCUMENT,
-                brand_id="brand",
-                snapshot_id="snapshot",
-                input_hash="hash",
-                input={"fail": fail},
-            )
+            return stored_request(key, input={"fail": fail})
 
         if scenario == "handler":
             failed, _ = await store.create(request("failed", True))
@@ -80,10 +75,10 @@ def test_worker_resilience(scenario: str, caplog: pytest.LogCaptureFixture) -> N
             with pytest.raises(asyncio.CancelledError):
                 await task
         current = await store.get(record.operation_id)
-        assert current is not None and current.status == OperationStatus.SUCCEEDED
+        assert current is not None and current.status == OperationState.succeeded
         if scenario == "handler":
             current = await store.get(failed.operation_id)
-            assert current is not None and current.status == OperationStatus.FAILED
+            assert current is not None and current.status == OperationState.failed
 
     with caplog.at_level(logging.ERROR, logger="ingestion.worker"):
         asyncio.run(run())

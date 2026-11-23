@@ -13,9 +13,10 @@ from ingestion.contracts.brandwide import (
     DetectConflictsInput,
     DetectConflictsResult,
 )
-from ingestion.contracts.envelope import SCHEMA_VERSION, ErrorCode, OperationType, Provenance
+from ingestion.contracts.envelope import ErrorCode
 from ingestion.operations.context import HandlerOutput, OperationContext
 from ingestion.operations.failure import OperationFailure
+from ingestion.operations.provenance import model_provenance
 from ingestion.operations.registry import OperationHandler
 from ingestion.ports.model import ModelPort, ModelRequest, ModelResponse
 from ingestion.prompts.registry import PromptRegistry
@@ -41,15 +42,15 @@ def make_conflicts_handler(model: ModelPort, prompts: PromptRegistry) -> Operati
         try:
             inputs = DetectConflictsInput.model_validate(data)
         except ValidationError as exc:
-            raise OperationFailure(ErrorCode.INVALID_INPUT, "invalid input") from exc
+            raise OperationFailure(ErrorCode.INVALID_REQUEST, "invalid input") from exc
+        await ctx.set_stage("detecting_conflicts", 0)
         ids = [statement.id for cluster in inputs.clusters for statement in cluster.statements]
         if len(ids) != len(set(ids)):
-            raise OperationFailure(ErrorCode.INVALID_INPUT, "invalid input")
+            raise OperationFailure(ErrorCode.INVALID_REQUEST, "invalid input")
 
         prompt = prompts.get("ingest.conflict_detector@1.1.0")
         results: list[ClusterResult] = []
-        last_model = ""
-        last_model_version = ""
+        calls = []
         for cluster in inputs.clusters:
             await ctx.raise_if_cancelled()
             source = "\n".join(
@@ -72,17 +73,10 @@ def make_conflicts_handler(model: ModelPort, prompts: PromptRegistry) -> Operati
                     consistent=result.value.consistent,
                 )
             )
-            last_model, last_model_version = result.model, result.model_version
+            calls.append(result.call("detect_conflicts", prompt.ref))
         return HandlerOutput(
             output=DetectConflictsResult(results=results).model_dump(mode="json"),
-            provenance=Provenance(
-                operation_type=OperationType.DETECT_CONFLICTS,
-                implementation=prompt.ref,
-                model=last_model,
-                model_version=last_model_version,
-                schema_version=SCHEMA_VERSION,
-                input_hash=ctx.input_hash,
-            ),
+            provenance=model_provenance(calls),
         )
 
     return handler

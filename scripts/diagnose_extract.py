@@ -10,8 +10,8 @@ from pathlib import Path
 import ingestion.prompts
 from ingestion.adapters.real.openai_compat import OpenAICompatModel
 from ingestion.agents.a2_extract.agent import make_extract_handler
-from ingestion.contracts.envelope import OperationRequest, OperationType
-from ingestion.operations.context import OperationContext
+from ingestion.contracts.envelope import OperationType
+from ingestion.evals.suites import eval_context
 from ingestion.operations.memory_store import InMemoryOperationStore
 from ingestion.prompts.registry import PromptRegistry
 from ingestion.settings import Settings
@@ -33,16 +33,9 @@ async def main(limit: int) -> None:
     for line in lines[:limit]:
         case = json.loads(line)
         store = InMemoryOperationStore()
-        req = OperationRequest(
-            request_id=case["id"],
-            operation_type=OperationType.EXTRACT_EVIDENCE,
-            brand_id="b",
-            snapshot_id="s",
-            input_hash="h",
-            input=case["input"],
+        ctx = await eval_context(
+            store, OperationType.ingestion_extract_evidence, case["id"], case["input"]
         )
-        rec, _ = await store.create(req)
-        ctx = OperationContext(rec.operation_id, case["id"], "b", "s", "h", store)
         out = await make_extract_handler(model, prompts)(ctx, case["input"])
         print("\n##", case["id"])
         print("TEXT    :", " | ".join(p["text"] for p in case["input"]["passages"])[:300])

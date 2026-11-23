@@ -11,36 +11,21 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from ingestion.contracts.envelope import (
     ErrorCode,
     OperationError,
-    OperationRequest,
-    OperationStatus,
-    OperationType,
+    OperationState,
     Provenance,
 )
 from ingestion.operations.db import create_schema, metadata
 from ingestion.operations.postgres_store import PostgresOperationStore
 from ingestion.operations.store import RequestIdConflictError
+from tests.requests import OTHER_HASH, stored_request
 
 URL = os.environ.get("INGESTION_TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not URL, reason="INGESTION_TEST_DATABASE_URL is not set")
 
 
-def request(request_id: str = "request-1", input_hash: str = "hash-1") -> OperationRequest:
-    return OperationRequest(
-        request_id=request_id,
-        operation_type=OperationType.PARSE_DOCUMENT,
-        brand_id="brand-1",
-        snapshot_id="snapshot-1",
-        input_hash=input_hash,
-        input={"text": "example"},
-    )
-
-
 def provenance() -> Provenance:
-    return Provenance(
-        operation_type=OperationType.PARSE_DOCUMENT,
-        implementation="parser.text@1.0.0",
-        schema_version="1.0.0",
-        input_hash="hash-1",
+    return Provenance.model_validate(
+        {"prompt_version": None, "model": None, "pipeline_version": "parser.text@1.0.0"}
     )
 
 
@@ -66,16 +51,16 @@ def database() -> Iterator[tuple[asyncio.AbstractEventLoop, AsyncEngine]]:
 
 async def scenarios(engine: AsyncEngine, name: str) -> None:
     store = PostgresOperationStore(engine)
-    first, created = await store.create(request())
+    first, created = await store.create(stored_request())
     assert created
     if name == "same":
-        second, again = await store.create(request())
+        second, again = await store.create(stored_request())
         assert not again and first.operation_id == second.operation_id
     elif name == "conflict":
         with pytest.raises(RequestIdConflictError):
-            await store.create(request(input_hash="different"))
+            await store.create(stored_request(input_hash=OTHER_HASH))
     elif name in ("fifo", "concurrent"):
-        second, _ = await store.create(request("request-2"))
+        second, _ = await store.create(stored_request("request-2"))
         if name == "fifo":
             claimed = [await store.claim_next(), await store.claim_next()]
             assert [r.operation_id for r in claimed if r] == [
@@ -88,33 +73,33 @@ async def scenarios(engine: AsyncEngine, name: str) -> None:
                 first.operation_id,
                 second.operation_id,
             }
-        assert all(r is not None and r.status == OperationStatus.RUNNING for r in claimed)
+        assert all(r is not None and r.status == OperationState.running for r in claimed)
         assert await store.claim_next() is None
     elif name == "cancel_queued":
         cancelled = await store.request_cancel(first.operation_id)
-        assert cancelled is not None and cancelled.status == OperationStatus.CANCELLED
+        assert cancelled is not None and cancelled.status == OperationState.cancelled
         assert await store.claim_next() is None
     elif name == "cancel_running":
         await store.claim_next()
         pending = await store.request_cancel(first.operation_id)
         assert pending is not None and pending.cancel_requested
         cancelled = await store.complete(first.operation_id, {"text": "result"}, provenance())
-        assert cancelled.status == OperationStatus.CANCELLED and cancelled.result is None
+        assert cancelled.status == OperationState.cancelled and cancelled.result is None
     elif name == "complete_fail":
         await store.claim_next()
         completed = await store.complete(first.operation_id, {"text": "result"}, provenance())
-        assert completed.status == OperationStatus.SUCCEEDED and completed.result is not None
-        assert completed.result.operation_id == first.operation_id
-        assert completed.result.request_id == "request-1"
-        assert completed.result.snapshot_id == "snapshot-1"
-        assert completed.result.input_hash == "hash-1"
+        assert completed.status == OperationState.succeeded and completed.result is not None
+        assert completed.result.operation_id.root == first.operation_id
+        assert completed.result.request_id == stored_request().request_id
+        assert completed.result.snapshot_id == stored_request().snapshot_id
+        assert completed.result.input_hash == stored_request().input_hash
         assert completed.result.output == {"text": "result"}
         assert completed.result.provenance == provenance()
-        second, _ = await store.create(request("request-2"))
+        second, _ = await store.create(stored_request("request-2"))
         await store.claim_next()
         error = OperationError(code=ErrorCode.INTERNAL, retryable=False, message="failed")
         failed = await store.fail(second.operation_id, error)
-        assert failed.status == OperationStatus.FAILED and failed.error == error
+        assert failed.status == OperationState.failed and failed.error == error
     elif name == "restart":
         assert await PostgresOperationStore(engine).get(first.operation_id) == first
     else:
@@ -149,22 +134,22 @@ def test_recovery(name: str, database: tuple[asyncio.AbstractEventLoop, AsyncEng
 
     async def run() -> None:
         store = PostgresOperationStore(engine)
-        first, _ = await store.create(request())
+        first, _ = await store.create(stored_request())
         if name == "other":
             await store.claim_next()
             await store.complete(first.operation_id, {}, provenance())
-            failed, _ = await store.create(request("failed"))
+            failed, _ = await store.create(stored_request("failed"))
             await store.claim_next()
             await store.fail(
                 failed.operation_id,
                 OperationError(code=ErrorCode.INTERNAL, retryable=False, message="failed"),
             )
-            queued, _ = await store.create(request("queued"))
+            queued, _ = await store.create(stored_request("queued"))
             assert await store.requeue_stale(0, 3) == 0
             for record, status in (
-                (queued, OperationStatus.QUEUED),
-                (failed, OperationStatus.FAILED),
-                (first, OperationStatus.SUCCEEDED),
+                (queued, OperationState.queued),
+                (failed, OperationState.failed),
+                (first, OperationState.succeeded),
             ):
                 current = await store.get(record.operation_id)
                 assert current is not None and current.status == status
@@ -186,17 +171,17 @@ def test_recovery(name: str, database: tuple[asyncio.AbstractEventLoop, AsyncEng
         result = await store.get(first.operation_id)
         assert result is not None
         if name == "retry":
-            assert result.status == OperationStatus.QUEUED and result.claimed_at is None
+            assert result.status == OperationState.queued and result.claimed_at is None
             claimed = await store.claim_next()
             assert claimed is not None and claimed.attempts == 2
         elif name == "exhausted":
-            assert result.status == OperationStatus.FAILED
+            assert result.status == OperationState.failed
             assert result.error == OperationError(
-                code=ErrorCode.TIMEOUT, retryable=True, message="worker lost"
+                code=ErrorCode.TIMEOUT, retryable=False, message="worker lost"
             )
         elif name == "cancel":
-            assert result.status == OperationStatus.CANCELLED and result.result is None
+            assert result.status == OperationState.cancelled and result.result is None
         else:
-            assert result.status == OperationStatus.RUNNING
+            assert result.status == OperationState.running
 
     loop.run_until_complete(run())

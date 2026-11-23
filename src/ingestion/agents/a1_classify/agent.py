@@ -7,10 +7,11 @@ from pydantic import ValidationError
 from ingestion.agents.a1_classify.checks import check_classification
 from ingestion.agents.catalogue import Catalogue, load_catalogue
 from ingestion.agents.runner import run_structured
-from ingestion.contracts.envelope import SCHEMA_VERSION, ErrorCode, OperationType, Provenance
+from ingestion.contracts.envelope import ErrorCode
 from ingestion.contracts.understanding import ClassifySourceInput, ClassifySourceOutput
 from ingestion.operations.context import HandlerOutput, OperationContext
 from ingestion.operations.failure import OperationFailure
+from ingestion.operations.provenance import model_provenance
 from ingestion.operations.registry import OperationHandler
 from ingestion.ports.model import ModelPort, ModelRequest
 from ingestion.prompts.registry import PromptRegistry
@@ -26,7 +27,8 @@ def make_classify_handler(
         try:
             source = ClassifySourceInput.model_validate(data)
         except ValidationError as exc:
-            raise OperationFailure(ErrorCode.INVALID_INPUT, "invalid input") from exc
+            raise OperationFailure(ErrorCode.INVALID_REQUEST, "invalid input") from exc
+        await ctx.set_stage("classifying", 0)
         await ctx.raise_if_cancelled()
 
         blocks: list[str] = []
@@ -35,14 +37,14 @@ def make_classify_handler(
             if remaining == 0:
                 break
             text = passage.text[:remaining]
-            blocks.append(f"[{passage.label}] {text}")
+            blocks.append(f"[{passage.label.root}] {text}")
             remaining -= len(text)
         outline = "\n".join(source.outline)
         passage_text = "\n\n".join(blocks)
         source_text = (
             f"Upload slot: {source.upload_slot}\n"
             f"File name: {source.file_name}\n"
-            f"Page count: {source.page_count}\n"
+            f"Page count: {source.page_count.root if source.page_count is not None else None}\n"
             f"Outline:\n{outline}\n"
             f"Passages:\n{passage_text}"
         )
@@ -60,14 +62,7 @@ def make_classify_handler(
         )
         return HandlerOutput(
             output=result.value.model_dump(mode="json"),
-            provenance=Provenance(
-                operation_type=OperationType.CLASSIFY_SOURCE,
-                implementation=prompt.ref,
-                model=result.model,
-                model_version=result.model_version,
-                schema_version=SCHEMA_VERSION,
-                input_hash=ctx.input_hash,
-            ),
+            provenance=model_provenance([result.call("classify_source", prompt.ref)]),
         )
 
     return handler

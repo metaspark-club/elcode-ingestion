@@ -1,0 +1,1 @@
+{"id": "ingest.doc_extractor", "version": "1.2.0", "description": "A2: extract atomic, quoted evidence items, excluding product prices", "variables": ["field_catalogue", "source"], "untrusted": ["source"]}

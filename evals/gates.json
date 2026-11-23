@@ -10,6 +10,7 @@
   "extract": {
     "precision": {"min": 0.9},
     "recall": {"min": 0.8},
-    "quote_validity": {"min": 1.0}
+    "quote_validity": {"min": 1.0},
+    "price_leak_rate": {"max": 0.0}
   }
 }

@@ -1,11 +1,20 @@
 """Semantic checks and quote verification for extracted evidence."""
 
+import re
+from calendar import month_abbr, month_name
+from datetime import date
 from typing import Any, Self
 
 from pydantic import ModelWrapValidatorHandler, PrivateAttr, model_validator
 
 from ingestion.agents.catalogue import Catalogue
-from ingestion.contracts.understanding import EvidenceItem, ExtractEvidenceOutput, ExtractPassage
+from ingestion.contracts.understanding import (
+    EvidenceItem,
+    EvidenceType,
+    ExtractEvidenceOutput,
+    ExtractPassage,
+    SupportLevel,
+)
 
 
 class ExtractEvidenceReply(ExtractEvidenceOutput):
@@ -22,7 +31,10 @@ class ExtractEvidenceReply(ExtractEvidenceOutput):
             kept = [
                 item
                 for item in items
-                if not (isinstance(item, dict) and item.get("kind") == "price")
+                if not (
+                    isinstance(item, dict)
+                    and (item.get("type") == "price" or item.get("kind") == "price")
+                )
             ]
             dropped = len(items) - len(kept)
             data = {**data, "items": kept}
@@ -39,14 +51,14 @@ def check_extraction(
     passages: list[ExtractPassage], output: ExtractEvidenceOutput, catalogue: Catalogue
 ) -> list[str]:
     """Require input passage labels and catalogue keys before accepting model output."""
-    labels = {passage.label for passage in passages}
+    labels = {passage.label.root for passage in passages}
     errors: list[str] = []
     for item in output.items:
-        if item.passage not in labels:
-            errors.append(f"Unknown passage label: {item.passage}")
+        if item.passage.root not in labels:
+            errors.append(f"Unknown passage label: {item.passage.root}")
         for hint in item.field_hints:
-            if not catalogue.has_key(hint.key):
-                errors.append(f"Unknown field key: {hint.key}")
+            if not catalogue.has_key(hint.key.root):
+                errors.append(f"Unknown field key: {hint.key.root}")
     return errors
 
 
@@ -54,12 +66,50 @@ def verify_quotes(
     passages: list[ExtractPassage], output: ExtractEvidenceOutput
 ) -> tuple[list[EvidenceItem], int]:
     """Drop evidence whose quote is absent from its passage or exceeds 25 words."""
-    texts = {passage.label: passage.text for passage in passages}
+    texts = {passage.label.root: passage.text for passage in passages}
     kept = [
-        item
+        _ground_metadata(item, texts[item.passage.root])
         for item in output.items
-        if item.passage in texts
-        and item.quote in texts[item.passage]
+        if item.passage.root in texts
+        and item.quote in texts[item.passage.root]
         and len(item.quote.split()) <= 25
     ]
     return kept, len(output.items) - len(kept)
+
+
+def _stated_date(value: str, passage: str) -> bool:
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        return False
+    forms = [value]
+    for month in (month_name[day.month], month_abbr[day.month]):
+        forms.extend(
+            [
+                f"{month} {day.day}, {day.year}",
+                f"{month} {day.day} {day.year}",
+                f"{day.day} {month} {day.year}",
+            ]
+        )
+    return any(re.search(rf"\b{re.escape(form.casefold())}\b", passage) for form in forms)
+
+
+def _ground_metadata(item: EvidenceItem, passage: str) -> EvidenceItem:
+    update: dict[str, object] = {}
+    if item.type in {
+        EvidenceType.claim_of_belief,
+        EvidenceType.slogan,
+        EvidenceType.instruction_like,
+    }:
+        update["support_level"] = SupportLevel.aspirational
+
+    normalized = " ".join(passage.casefold().split())
+    condition = " ".join(item.condition.casefold().split()) if item.condition else ""
+    if item.condition is not None and (
+        not condition or re.search(rf"(?<!\w){re.escape(condition)}(?!\w)", normalized) is None
+    ):
+        update["condition"] = None
+    for field, value in (("valid_from", item.valid_from), ("valid_to", item.valid_to)):
+        if value is not None and not _stated_date(value.root, normalized):
+            update[field] = None
+    return item.model_copy(update=update)

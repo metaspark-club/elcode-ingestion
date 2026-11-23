@@ -26,7 +26,7 @@ from ingestion.parsing.text import parse_text
 )
 def test_text_parser(data: bytes, scenario: str) -> None:
     errors = {
-        "limit": ErrorCode.LIMIT_EXCEEDED,
+        "limit": ErrorCode.FILE_TOO_LARGE,
         "invalid": ErrorCode.FILE_UNREADABLE,
         "empty": ErrorCode.NO_TEXT_LAYER,
     }

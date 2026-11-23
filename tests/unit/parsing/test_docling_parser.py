@@ -102,4 +102,4 @@ def test_page_limit() -> None:
     object.__setattr__(limits, "max_pages", 0)
     with pytest.raises(OperationFailure) as exc:
         parser.parse(data.getvalue(), limits)
-    assert exc.value.code == ErrorCode.LIMIT_EXCEEDED
+    assert exc.value.code == ErrorCode.FILE_TOO_LARGE

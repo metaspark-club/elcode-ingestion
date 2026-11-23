@@ -3,18 +3,12 @@
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from ingestion.api.errors import error_response
+from ingestion.contracts.envelope import ErrorCode
+
 
 def _too_large() -> JSONResponse:
-    return JSONResponse(
-        status_code=413,
-        content={
-            "error": {
-                "code": "invalid_input",
-                "retryable": False,
-                "message": "request too large",
-            },
-        },
-    )
+    return error_response(413, ErrorCode.FILE_TOO_LARGE, "request too large")
 
 
 class RequestSizeLimit:

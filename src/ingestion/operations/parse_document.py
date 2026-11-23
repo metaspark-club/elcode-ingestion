@@ -4,10 +4,11 @@ import asyncio
 from collections.abc import Sequence
 from typing import Any
 
+from elcode_contracts.models import IngestionParseDocumentText
 from pydantic import ValidationError
 
-from ingestion.contracts.envelope import SCHEMA_VERSION, ErrorCode, OperationType, Provenance
-from ingestion.contracts.parsing import ParseDocumentInput
+from ingestion.contracts.envelope import ErrorCode, Provenance
+from ingestion.contracts.parsing import ParseDocumentInput, ParseDocumentOutput
 from ingestion.operations.context import HandlerOutput, OperationContext
 from ingestion.operations.failure import OperationFailure
 from ingestion.operations.registry import OperationHandler
@@ -28,19 +29,21 @@ def make_parse_document_handler(
 ) -> OperationHandler:
     async def handle(ctx: OperationContext, data: dict[str, Any]) -> HandlerOutput:
         try:
-            request = ParseDocumentInput.model_validate(data)
+            request = ParseDocumentInput.model_validate(data).root
         except ValidationError as exc:
-            raise OperationFailure(ErrorCode.INVALID_INPUT, "Invalid parse document input") from exc
+            raise OperationFailure(
+                ErrorCode.INVALID_REQUEST, "Invalid parse document input"
+            ) from exc
 
+        await ctx.set_stage("parsing", 0)
         await ctx.raise_if_cancelled()
         parser: DocumentParser | None
-        if request.text is not None:
+        if isinstance(request, IngestionParseDocumentText):
             content = request.text.encode("utf-8")
             parser = TextParser()
         else:
-            assert request.file_ref is not None and request.mime_type is not None
             try:
-                content = await files.read(request.file_ref, max_file_bytes)
+                content = await files.read(request.file_url.root, max_file_bytes)
             except FileTooLargeError as exc:
                 raise OperationFailure(ErrorCode.FILE_TOO_LARGE, "File is too large") from exc
             except FileUnreadableError as exc:
@@ -53,7 +56,7 @@ def make_parse_document_handler(
         if parser is None:
             raise OperationFailure(ErrorCode.UNSUPPORTED_FILE_TYPE, "Unsupported file type")
         parsed = await asyncio.to_thread(parser.parse, content, limits)
-        if request.text is not None:
+        if isinstance(request, IngestionParseDocumentText):
             parsed = parsed.model_copy(update={"page_count": 1})
         if (
             len(parsed.passages) > limits.max_passages
@@ -62,16 +65,16 @@ def make_parse_document_handler(
             )
             or (parsed.page_count is not None and parsed.page_count > limits.max_pages)
         ):
-            raise OperationFailure(ErrorCode.LIMIT_EXCEEDED, "Document exceeds parsing limits")
+            raise OperationFailure(ErrorCode.FILE_TOO_LARGE, "Document exceeds parsing limits")
         return HandlerOutput(
-            output=parsed.model_dump(mode="json"),
-            provenance=Provenance(
-                operation_type=OperationType.PARSE_DOCUMENT,
-                implementation=parsed.parser,
-                model=None,
-                model_version=None,
-                schema_version=SCHEMA_VERSION,
-                input_hash=ctx.input_hash,
+            output=ParseDocumentOutput.model_validate(parsed.model_dump()).model_dump(mode="json"),
+            provenance=Provenance.model_validate(
+                {
+                    "prompt_version": None,
+                    "model": None,
+                    "pipeline_version": parsed.parser,
+                    "calls": [],
+                }
             ),
         )
 

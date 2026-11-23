@@ -610,11 +610,23 @@ standard = [
 ]
 
 [[package]]
+name = "elcode-contracts"
+version = "0.3.0"
+source = { directory = "vendor/elcode-contracts/python" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2.7,<3" }]
+
+[[package]]
 name = "elcode-ingestion"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "elcode-contracts" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "langgraph" },
@@ -644,6 +656,7 @@ dev = [
 requires-dist = [
     { name = "alembic" },
     { name = "docling", marker = "extra == 'docling'", specifier = ">=2" },
+    { name = "elcode-contracts", directory = "vendor/elcode-contracts/python" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "langgraph" },

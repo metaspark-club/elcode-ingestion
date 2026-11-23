@@ -89,7 +89,8 @@ def test_other_suites(suite: str) -> None:
                     "passage": "P2",
                     "text": "coffee",
                     "quote": "Coffee",
-                    "kind": "fact",
+                    "type": "proof",
+                    "support_level": "stated",
                     "entities": [],
                     "field_hints": [],
                     "sensitivity": "public",
@@ -106,7 +107,13 @@ def test_other_suites(suite: str) -> None:
         )
     )
     assert all(g.passed for g in check_gates([result], GATES))
-    assert all(value == 1.0 for key, value in result.metrics.items() if key != "dropped_rate")
+    assert all(
+        value == 1.0
+        for key, value in result.metrics.items()
+        if key not in {"dropped_rate", "price_leak_rate"}
+    )
+    if suite == "extract":
+        assert result.metrics["price_leak_rate"] == 0.0
 
 
 def test_invalid() -> None:

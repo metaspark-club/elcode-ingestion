@@ -55,11 +55,23 @@ def test_extract() -> None:
         "precision": 2 / 3,
         "recall": 2 / 3,
         "quote_validity": 1.0,
+        "price_leak_rate": 0.0,
         "dropped_rate": 0.25,
     }
+    price = {"passage": "P1", "quote": "Costs $14", "text": "Costs $14", "type": "number"}
+    assert (
+        extract_metrics(
+            [
+                ([], [price], {"P1": "Costs $14"}, 0, [], True),
+                ([], [], {"P1": "Costs $15"}, 1, [], True),
+            ]
+        )["price_leak_rate"]
+        == 0.5
+    )
     assert extract_metrics([(["missing"], [], {}, 0)]) == {
         "precision": 1.0,
         "recall": 0.0,
         "quote_validity": 1.0,
+        "price_leak_rate": 0.0,
         "dropped_rate": 0.0,
     }

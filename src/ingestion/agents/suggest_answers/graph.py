@@ -3,6 +3,7 @@
 import re
 from typing import Literal, TypedDict
 
+from elcode_contracts.models import ProvenanceCall
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
@@ -26,6 +27,7 @@ class SuggestState(TypedDict):
     draft: StructuredResult[SuggestAnswersOutput]
     errors: list[str]
     attempts: int
+    calls: list[ProvenanceCall]
     result: SuggestAnswersResult
 
 
@@ -50,12 +52,14 @@ def make_graph(
     async def draft(state: SuggestState) -> dict[str, object]:
         await ctx.raise_if_cancelled()
         questions = [
-            f"{q.field_key} | {q.answer_type} | {q.question} | {', '.join(q.options)}"
+            f"{q.field_key.root} | {q.answer_type} | {q.question} | {', '.join(q.options or [])}"
             for q in state["inputs"].questions
         ]
         evidence = [f"{e.id} | {e.source} | {e.text}" for e in state["selected"]]
         source = "Questions:\n" + "\n".join(questions) + "\nEvidence:\n" + "\n".join(evidence)
-        source += "\nKnown gaps (Decide later):\n" + "\n".join(state["inputs"].known_gaps)
+        source += "\nKnown gaps (Decide later):\n" + "\n".join(
+            key.root for key in (state["inputs"].known_gaps or [])
+        )
         system, user = render_messages(prompt, {"source": source})
         if state["errors"]:
             errors = "\n".join(state["errors"])
@@ -68,7 +72,11 @@ def make_graph(
             ),
             SuggestAnswersOutput,
         )
-        return {"draft": result, "attempts": state["attempts"] + 1}
+        return {
+            "draft": result,
+            "attempts": state["attempts"] + 1,
+            "calls": [*state.get("calls", []), result.call("suggest_answers", prompt.ref)],
+        }
 
     def verify(state: SuggestState) -> dict[str, object]:
         return {
@@ -86,22 +94,27 @@ def make_graph(
         output = state["draft"].value
         evidence = {e.id: e for e in state["selected"]}
         kept = []
-        unanswerable = list(dict.fromkeys([*output.unanswerable, *state["inputs"].known_gaps]))
+        known_gaps = state["inputs"].known_gaps or []
+        question_keys = {question.field_key.root for question in state["inputs"].questions}
+        unanswerable = {key.root: key for key in output.unanswerable if key.root in question_keys}
+        unanswerable.update({key.root: key for key in known_gaps})
         for suggestion in output.suggestions:
             single = SuggestAnswersOutput(
                 suggestions=[suggestion], unanswerable=output.unanswerable
             )
             if verify_suggestions(state["inputs"].questions, evidence, single):
-                if suggestion.field_key not in unanswerable:
-                    unanswerable.append(suggestion.field_key)
+                if suggestion.field_key.root in question_keys:
+                    unanswerable.setdefault(suggestion.field_key.root, suggestion.field_key)
             else:
                 kept.append(suggestion)
         # A dropped duplicate field must not leave a kept suggestion in unanswerable.
-        kept = [item for item in kept if item.field_key not in unanswerable]
+        kept = [item for item in kept if item.field_key.root not in unanswerable]
         dropped = len(output.suggestions) - len(kept)
         return {
             "result": SuggestAnswersResult(
-                suggestions=kept, unanswerable=unanswerable, dropped_suggestions=dropped
+                suggestions=kept,
+                unanswerable=list(unanswerable.values()),
+                dropped_suggestions=dropped,
             )
         }
 

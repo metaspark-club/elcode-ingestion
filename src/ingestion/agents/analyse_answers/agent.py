@@ -11,9 +11,10 @@ from ingestion.contracts.brandwide import (
     AnalyseAnswersOutput,
     AnalyseAnswersResult,
 )
-from ingestion.contracts.envelope import SCHEMA_VERSION, ErrorCode, OperationType, Provenance
+from ingestion.contracts.envelope import ErrorCode
 from ingestion.operations.context import HandlerOutput, OperationContext
 from ingestion.operations.failure import OperationFailure
+from ingestion.operations.provenance import model_provenance
 from ingestion.operations.registry import OperationHandler
 from ingestion.ports.model import ModelPort, ModelRequest, ModelResponse
 from ingestion.prompts.registry import PromptRegistry
@@ -37,16 +38,17 @@ def make_analyse_handler(model: ModelPort, prompts: PromptRegistry) -> Operation
         try:
             inputs = AnalyseAnswersInput.model_validate(data)
         except ValidationError as exc:
-            raise OperationFailure(ErrorCode.INVALID_INPUT, "invalid input") from exc
-        ids = [answer.answer_id for answer in inputs.answers]
+            raise OperationFailure(ErrorCode.INVALID_REQUEST, "invalid input") from exc
+        await ctx.set_stage("extracting", 0)
+        ids = [answer.answer_id.root for answer in inputs.answers]
         if len(ids) != len(set(ids)):
-            raise OperationFailure(ErrorCode.INVALID_INPUT, "invalid input")
+            raise OperationFailure(ErrorCode.INVALID_REQUEST, "invalid input")
         source = "\n\n".join(
-            f"[{answer.answer_id} | {answer.field_key}] Question: {answer.question}\n"
+            f"[{answer.answer_id.root} | {answer.field_key.root}] Question: {answer.question}\n"
             f"Answer: {answer.answer_text}"
             for answer in inputs.answers
         )
-        prompt = prompts.get("ingest.answer_analyser@1.0.0")
+        prompt = prompts.get("ingest.answer_analyser@1.1.0")
         system, user = render_messages(prompt, {"source": source})
         result = await run_structured(
             _CancellableModel(model, ctx),
@@ -56,6 +58,7 @@ def make_analyse_handler(model: ModelPort, prompts: PromptRegistry) -> Operation
             AnalyseAnswersOutput,
             check=lambda output: check_analysis(inputs.answers, output),
         )
+        await ctx.set_stage("checking_quotes")
         kept, dropped = verify_quotes(inputs.answers, result.value)
         return HandlerOutput(
             output=AnalyseAnswersResult(
@@ -64,14 +67,7 @@ def make_analyse_handler(model: ModelPort, prompts: PromptRegistry) -> Operation
                 gaps=kept.gaps,
                 dropped_items=dropped,
             ).model_dump(mode="json"),
-            provenance=Provenance(
-                operation_type=OperationType.ANALYSE_ANSWERS,
-                implementation=prompt.ref,
-                model=result.model,
-                model_version=result.model_version,
-                schema_version=SCHEMA_VERSION,
-                input_hash=ctx.input_hash,
-            ),
+            provenance=model_provenance([result.call("analyse_answers", prompt.ref)]),
         )
 
     return handler

@@ -40,4 +40,8 @@ def test_service_authentication(
     response = client.get(path, headers=headers)
     assert response.status_code == expected
     if expected == 401:
-        assert response.json() == {"detail": "unauthorized"}
+        assert response.json() == {
+            "code": "unauthorized",
+            "message": "unauthorized",
+            "retryable": False,
+        }

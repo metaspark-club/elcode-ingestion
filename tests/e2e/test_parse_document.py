@@ -20,6 +20,7 @@ from ingestion.parsing.passages import ParseLimits
 from ingestion.parsing.text_parser import TextParser
 from ingestion.ports.parser import DocumentParser
 from ingestion.settings import Settings
+from tests.requests import FILE_URL, MISSING_FILE_URL, SOURCE_ID, payload
 
 
 class TrackingFiles(InMemoryFiles):
@@ -66,11 +67,11 @@ def partial_text_pdf() -> bytes:
         ("missing", "file_unreadable"),
         ("too_large", "file_too_large"),
         ("empty", "no_text_layer"),
-        ("passage_limit", "limit_exceeded"),
-        ("invalid", "invalid_input"),
+        ("passage_limit", "file_too_large"),
+        ("invalid", "invalid_request"),
         ("text", None),
-        ("both", "invalid_input"),
-        ("neither", "invalid_input"),
+        ("both", "invalid_request"),
+        ("neither", "invalid_request"),
         ("partial_pdf", None),
         ("cancel", None),
     ],
@@ -83,7 +84,7 @@ def test_parse_document_scenarios(scenario: str, error: str | None) -> None:
         pytest.importorskip("docling")
         content = partial_text_pdf()
         parsers.append(DoclingParser())
-    files = TrackingFiles({"file-1": b"" if scenario == "empty" else content})
+    files = TrackingFiles({FILE_URL: b"" if scenario == "empty" else content})
     store = InMemoryOperationStore()
     registry = OperationRegistry()
     handler = make_parse_document_handler(
@@ -98,29 +99,27 @@ def test_parse_document_scenarios(scenario: str, error: str | None) -> None:
         return await handler(ctx, data)
 
     registry.register(
-        OperationType.PARSE_DOCUMENT, cancel_before_read if scenario == "cancel" else handler
+        OperationType.ingestion_parse_document,
+        cancel_before_read if scenario == "cancel" else handler,
     )
-    payload: dict[str, Any] = {
-        "request_id": "request-1",
-        "operation_type": "parse_document",
-        "brand_id": "brand-1",
-        "snapshot_id": "snapshot-1",
-        "input_hash": "hash-1",
-        "input": {
-            "file_ref": "missing" if scenario == "missing" else "file-1",
+    body = payload(
+        "parse_document",
+        {
+            "source_revision_id": SOURCE_ID,
+            "file_url": MISSING_FILE_URL if scenario == "missing" else FILE_URL,
             "mime_type": "application/zip" if scenario == "unsupported" else "text/markdown",
         },
-    }
+    )
     if scenario == "invalid":
-        del payload["input"]["file_ref"]
+        del body["input"]["file_url"]
     elif scenario == "text":
-        payload["input"] = {"text": content.decode()}
+        body["input"] = {"text": content.decode(), "source_revision_id": SOURCE_ID}
     elif scenario == "both":
-        payload["input"]["text"] = content.decode()
+        body["input"]["text"] = content.decode()
     elif scenario == "neither":
-        payload["input"] = {}
+        body["input"] = {}
     elif scenario == "partial_pdf":
-        payload["input"]["mime_type"] = "application/pdf"
+        body["input"]["mime_type"] = "application/pdf"
     app = create_app(
         Settings(service_secret=SecretStr("test-secret")),
         store=store,
@@ -128,20 +127,25 @@ def test_parse_document_scenarios(scenario: str, error: str | None) -> None:
         start_worker=False,
     )
     with TestClient(app, headers={"X-Service-Secret": "test-secret"}) as client:
-        response = client.post("/v1/operations", json=payload)
+        response = client.post("/v1/operations", json=body)
+        if scenario in {"invalid", "both", "neither"}:
+            assert response.status_code == 400
+            assert response.json()["code"] == "invalid_request"
+            assert asyncio.run(store.claim_next()) is None
+            return
         assert response.status_code == 202
         path = f"/v1/operations/{response.json()['operation_id']}"
         assert asyncio.run(OperationWorker(store, registry).run_once()) is True
         state = client.get(path).json()
         if error is not None:
-            assert state["status"] == "failed"
+            assert state["state"] == "failed"
             assert state["error"]["code"] == error
         elif scenario == "cancel":
-            assert state["status"] == "cancelled"
+            assert state["state"] == "cancelled"
             assert not files.read_called
             assert client.get(f"{path}/result").status_code == 409
         else:
-            assert state["status"] == "succeeded"
+            assert state["state"] == "succeeded"
             response = client.get(f"{path}/result")
             assert response.status_code == 200
             result = response.json()
@@ -153,8 +157,9 @@ def test_parse_document_scenarios(scenario: str, error: str | None) -> None:
             passages = result["output"]["passages"]
             assert len(passages) == 2
             assert [p["locator"]["heading_path"] for p in passages] == [["Heading"], ["Heading"]]
-            assert result["provenance"]["implementation"] == "parser.text@1.1.0"
-            assert result["provenance"]["input_hash"] == payload["input_hash"]
+            assert result["provenance"]["pipeline_version"] == "parser.text@1.1.0"
+            assert result["input_hash"] == body["input_hash"]
+            assert result["provenance"]["calls"] == []
             assert result["output"]["text_coverage"] == 1.0
             if scenario == "text":
                 # Architecture §6: replacement text uses TXT chunking without reading a file.

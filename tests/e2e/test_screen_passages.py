@@ -19,6 +19,7 @@ from ingestion.operations.registry import OperationRegistry
 from ingestion.operations.worker import OperationWorker
 from ingestion.prompts.registry import PromptRegistry
 from ingestion.settings import Settings
+from tests.requests import payload
 
 
 @pytest.mark.parametrize(
@@ -65,45 +66,44 @@ def test_screen_passages(scenario: str) -> None:
     registry = OperationRegistry()
     assert ingestion.prompts.__file__ is not None
     prompts = PromptRegistry(Path(ingestion.prompts.__file__).parent)
-    registry.register(OperationType.SCREEN_PASSAGES, make_screen_handler(model, prompts))
+    registry.register(OperationType.ingestion_screen_passages, make_screen_handler(model, prompts))
     app = create_app(
         Settings(service_secret=SecretStr("test-secret")),
         store=store,
         registry=registry,
         start_worker=False,
     )
-    payload = {
-        "request_id": "request-1",
-        "operation_type": "screen_passages",
-        "brand_id": "brand-1",
-        "snapshot_id": "snapshot-1",
-        "input_hash": "hash-1",
-        "input": {"passages": passages},
-    }
+    body = payload("screen_passages", {"passages": passages})
     with TestClient(app, headers={"X-Service-Secret": "test-secret"}) as client:
-        response = client.post("/v1/operations", json=payload)
+        response = client.post("/v1/operations", json=body)
+        if scenario == "limit":
+            assert response.status_code == 400
+            assert response.json()["code"] == "invalid_request"
+            assert asyncio.run(store.claim_next()) is None
+            return
         assert response.status_code == 202
         path = f"/v1/operations/{response.json()['operation_id']}"
         worker = OperationWorker(store, registry)
         if scenario == "cancel":
-            assert client.post(f"{path}/cancel").json()["status"] == "cancelled"
+            assert client.post(f"{path}/cancel").json()["state"] == "cancelled"
             assert asyncio.run(worker.run_once()) is False
         else:
             assert asyncio.run(worker.run_once()) is True
         state = client.get(path).json()
-        if scenario in {"quote_failure", "limit"}:
-            assert state["status"] == "failed"
-            assert state["error"]["code"] == (
-                "invalid_output" if scenario == "quote_failure" else "invalid_input"
-            )
+        if scenario == "quote_failure":
+            assert state["state"] == "failed"
+            assert state["error"]["code"] == "invalid_output"
         elif scenario == "cancel":
-            assert state["status"] == "cancelled"
+            assert state["state"] == "cancelled"
         else:
-            assert state["status"] == "succeeded"
+            assert state["state"] == "succeeded"
             result = client.get(f"{path}/result").json()
             assert result["output"] == good
-            assert result["provenance"]["implementation"] == "ingest.instruction_screen@1.0.0"
-            assert result["provenance"]["model"] == "fake-model"
+            assert result["provenance"]["calls"][0]["attempts"] == (
+                2 if scenario in {"quote_repair", "missing_label"} else 1
+            )
+            assert result["provenance"]["prompt_version"] == "ingest.instruction_screen@1.0.0"
+            assert result["provenance"]["model"] == "fake-model@1"
         expected_calls = (
             0
             if scenario in {"limit", "cancel"}
