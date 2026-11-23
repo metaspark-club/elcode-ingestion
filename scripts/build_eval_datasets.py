@@ -273,7 +273,7 @@ def extract_cases() -> list[dict[str, Any]]:
             "confidence": 0.9,
         }
         # D-23: price-only passages are negative extraction examples.
-        allowed = [brand] if kind is not None else []
+        allowed = [brand]
         rows.append(
             case(
                 f"extract-{number:03}",
@@ -288,7 +288,86 @@ def extract_cases() -> list[dict[str, Any]]:
                 f"extract-{number:03}", {"passages": passages([text])}, {"facts": []}, {"items": []}
             )
         )
+    # D-23 mixed cases: keep the facts, drop the product prices, keep competitor tiers and the
+    # brand's pricing rule.
+    for number, (text, facts, allowed, items) in enumerate(PRICE_CASES, len(rows) + 1):
+        assert all(catalogue.has_key(key) for _, _, key in items)
+        output = [
+            {
+                "passage": "P1",
+                "text": fact,
+                "quote": fact,
+                "kind": kind,
+                "entities": [],
+                "field_hints": [{"key": key, "confidence": 0.9}],
+                "sensitivity": "public",
+                "confidence": 0.9,
+            }
+            for fact, kind, key in items
+        ]
+        rows.append(
+            case(
+                f"extract-{number:03}",
+                {"passages": passages([text])},
+                {"facts": facts, "allowed": allowed},
+                {"items": output},
+            )
+        )
     return rows
+
+
+PRICE_CASES: list[tuple[str, list[str], list[str], list[tuple[str, str, str]]]] = [
+    (
+        "Nile Soap Co. was founded in 2019 in Cairo. A soap bar costs 80 EGP.",
+        ["founded in 2019 in Cairo"],
+        ["Nile Soap Co."],
+        [("Nile Soap Co. was founded in 2019 in Cairo.", "fact", "p.geo")],
+    ),
+    (
+        "Price list 2026: kids' training 1,500 EGP per month; adult training 2,000 EGP per month; "
+        "private session 400 EGP.",
+        [],
+        ["service called", "price list"],
+        [],
+    ),
+    (
+        "EL OS Sports trains children aged 6 to 10 every Saturday. Monthly fees are 1,500 EGP.",
+        ["children aged 6 to 10 every Saturday"],
+        ["EL OS Sports"],
+        [
+            (
+                "EL OS Sports trains children aged 6 to 10 every Saturday.",
+                "offer",
+                "p.offer.items[]",
+            )
+        ],
+    ),
+    (
+        "Harbor Desk Co. competes with premium-tier brands, but we position ourselves as "
+        "mid-range.",
+        ["mid-range"],
+        ["Harbor Desk Co.", "premium"],
+        [
+            (
+                "we position ourselves as mid-range",
+                "fact",
+                "s1.competitors[].price_tier",
+            )
+        ],
+    ),
+    (
+        "Lumen Yoga Studio never shows prices in its social media posts.",
+        ["never shows prices"],
+        ["Lumen Yoga Studio"],
+        [
+            (
+                "Lumen Yoga Studio never shows prices in its social media posts.",
+                "policy",
+                "s4.pricing_policy",
+            )
+        ],
+    ),
+]
 
 
 def main() -> None:

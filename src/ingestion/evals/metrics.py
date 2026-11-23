@@ -32,6 +32,12 @@ def classify_metrics(
     }
 
 
+# A currency amount, such as "$14", "80 EGP" or "1,500 EGP" (D-23: product prices are never facts).
+_PRICE = re.compile(
+    r"([$€£]\s?\d)|(\d[\d,.]*\s?(egp|usd|eur|le|pounds?|dollars?)\b)", re.IGNORECASE
+)
+
+
 def _overlap(phrase: str, haystack: str) -> float:
     words = re.findall(r"\w+", phrase)
     have = set(re.findall(r"\w+", haystack))
@@ -48,13 +54,14 @@ def extract_metrics(
     phrase (for example the brand name) and match no expected phrase are neutral: left out of
     precision, but still counted for quote validity.
     """
-    correct = returned = matched = expected_count = valid = all_items = dropped = 0
+    correct = returned = matched = expected_count = valid = all_items = dropped = priced = 0
     for case in cases:
         phrases, items, passages, case_dropped = case[:4]
         allowed = [a.casefold() for a in (case[4] if len(case) > 4 else [])]
         phrases = [phrase.casefold() for phrase in phrases]
         all_items += len(items)
         valid += sum(item["quote"] in passages.get(item["passage"], "") for item in items)
+        priced += sum(bool(_PRICE.search(item["text"] + " " + item["quote"])) for item in items)
 
         def hits(item: dict[str, Any], phrase_list: list[str]) -> bool:
             text, quote = item["text"].casefold(), item["quote"].casefold()
@@ -76,4 +83,5 @@ def extract_metrics(
         "recall": matched / expected_count if expected_count else 0.0,
         "quote_validity": valid / all_items if all_items else 1.0,
         "dropped_rate": dropped / (all_items + dropped) if all_items + dropped else 0.0,
+        "price_leak_rate": priced / all_items if all_items else 0.0,
     }

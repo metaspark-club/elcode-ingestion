@@ -56,10 +56,25 @@ def test_extract() -> None:
         "recall": 2 / 3,
         "quote_validity": 1.0,
         "dropped_rate": 0.25,
+        "price_leak_rate": 0.0,
     }
     assert extract_metrics([(["missing"], [], {}, 0)]) == {
         "precision": 1.0,
         "recall": 0.0,
         "quote_validity": 1.0,
         "dropped_rate": 0.0,
+        "price_leak_rate": 0.0,
     }
+    # D-23: an item stating a product price is a leak; one without a currency amount is not.
+    leaky = [
+        (
+            ["open"],
+            [
+                {"text": "Soap costs 80 EGP.", "quote": "Soap costs 80 EGP.", "passage": "P1"},
+                {"text": "We open at 8.", "quote": "open", "passage": "P1"},
+            ],
+            {"P1": "Soap costs 80 EGP. We open at 8."},
+            0,
+        )
+    ]
+    assert extract_metrics(leaky)["price_leak_rate"] == 0.5
