@@ -1,0 +1,1 @@
+{"id": "ingest.photo_describer", "version": "1.0.1", "description": "A3: describe a brand photo for retrieval and review", "variables": ["context"], "untrusted": ["context"]}

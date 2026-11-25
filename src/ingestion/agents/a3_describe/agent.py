@@ -4,7 +4,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from ingestion.agents.a3_describe.checks import check_description
+from ingestion.agents.a3_describe.checks import check_description, filter_suggested_uses
 from ingestion.agents.runner import run_structured
 from ingestion.contracts.envelope import ErrorCode
 from ingestion.contracts.photos import DescribePhotoInput, PhotoDescription
@@ -78,7 +78,7 @@ def make_describe_handler(
             vocabulary.append(f"pillars: {', '.join(inputs.pillar_names)}")
         if vocabulary:
             lines.append(f"Vocabulary {' | '.join(vocabulary)}")
-        prompt = prompts.get("ingest.photo_describer@1.0.0")
+        prompt = prompts.get("ingest.photo_describer@1.0.1")
         system, user = render_messages(prompt, {"context": "\n".join(lines)})
         result = await run_structured(
             VisionAsModel(vision, image, inputs.media_type),
@@ -86,10 +86,11 @@ def make_describe_handler(
                 system=system, user=user, json_schema=PhotoDescription.model_json_schema()
             ),
             PhotoDescription,
-            check=lambda output: check_description(output, inputs),
+            check=check_description,
         )
+        output = filter_suggested_uses(result.value, inputs.pillar_names)
         return HandlerOutput(
-            output=result.value.model_dump(mode="json"),
+            output=output.model_dump(mode="json"),
             provenance=model_provenance([result.call("describe_photo", prompt.ref)]),
         )
 
