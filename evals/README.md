@@ -30,3 +30,28 @@ precision >= 0.9, recall >= 0.8, quote validity = 1.0, and price leak rate = 0.
 The price leak rate counts price-only cases that return any evidence. Both classification
 thresholds are placeholders requiring human confirmation. Dropped extraction rate
 is reported but not gated.
+
+## Atlas extraction prompt comparison
+
+The Atlas fixtures use the same JSONL shape with facts labelled by statement and
+type. They live in `datasets/atlas-extract.jsonl` and
+`datasets/atlas-extract-holdout.jsonl`. The inputs were built by running
+`TextParser` on the text files and `DoclingParser` on the PDF and DOCX files,
+then joining adjacent parser passages in order to fit A2's six-passage limit.
+The scanned PDF is recorded as a parser rejection.
+
+With the same model settings as above, run
+`uv run python scripts/compare_extract_prompts.py`. The runner caps provider
+requests, including repairs, at 30 and writes blinded outputs and a separate
+version key. Use `--retry-errors` to resume failed arms within the original request
+budget. Review `outputs.json` before opening the key. For each document and
+arm, record a `facts` mapping from one-based output item indexes to lists of
+one-based expected fact indexes, plus `metadata` and `duplicates` lists of
+output item indexes. Repeated business statements include semantic paraphrases.
+Score those judgments with
+`uv run python scripts/compare_extract_prompts.py --judgments judgments.json`.
+For each split, type precision is correctly typed linked items divided by all
+linked items. Recall is distinct recovered labels divided by expected labels.
+Metadata leakage and duplicate rates use quote-verified items as the
+denominator. The service score applies the new deterministic filters to the
+new prompt's outputs. Provider-reported usage includes repairs.

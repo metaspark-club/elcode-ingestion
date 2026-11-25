@@ -16,6 +16,14 @@ from ingestion.contracts.understanding import (
     SupportLevel,
 )
 
+_DOCUMENT_METADATA = re.compile(
+    r"^(?:this|the) (?:document|file|guide|brochure|report|text|page) "
+    r"(?:contains|describes|sets out|covers|(?:is|was) "
+    r"(?:titled|called|intended to|(?:a|an|the) (?:set of|collection of|"
+    r"summary|overview|guide|brochure|report|document|file|page|text|list|"
+    r"brand guidelines|handbook excerpt|press release|rate card)))\b"
+)
+
 
 class ExtractEvidenceReply(ExtractEvidenceOutput):
     """Discard model-marked prices before validating the public evidence contract."""
@@ -75,6 +83,25 @@ def verify_quotes(
         and len(item.quote.split()) <= 25
     ]
     return kept, len(output.items) - len(kept)
+
+
+def filter_redundant_evidence(items: list[EvidenceItem]) -> tuple[list[EvidenceItem], int, int]:
+    """Remove explicit document descriptions and keep the first verified duplicate."""
+    seen: set[str] = set()
+    kept: list[EvidenceItem] = []
+    metadata = duplicates = 0
+    for item in items:
+        statement = " ".join(item.text.casefold().split())
+        if _DOCUMENT_METADATA.match(statement):
+            metadata += 1
+            continue
+        key = statement.rstrip(".,;:!? ")
+        if key in seen:
+            duplicates += 1
+            continue
+        seen.add(key)
+        kept.append(item)
+    return kept, metadata, duplicates
 
 
 def _stated_date(value: str, passage: str) -> bool:

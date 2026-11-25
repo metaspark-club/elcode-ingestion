@@ -1,0 +1,1 @@
+{"id": "ingest.doc_extractor", "version": "1.3.0", "description": "A2: extract distinct, typed business evidence, excluding document descriptions and product prices", "variables": ["field_catalogue", "source"], "untrusted": ["source"]}
