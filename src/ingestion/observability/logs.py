@@ -14,7 +14,11 @@ _FIELDS = frozenset(
         "status",
         "duration_ms",
         "error_code",
+        "reason",
         "attempt",
+        "kept",
+        "dropped",
+        "vocabulary_supplied",
     }
 )
 
