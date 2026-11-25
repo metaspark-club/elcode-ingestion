@@ -25,7 +25,7 @@ from tests.requests import payload
 def item(passage: str, quote: str, key: str = "p.approval") -> dict[str, Any]:
     return {
         "passage": passage,
-        "text": "An atomic observation",
+        "text": quote,
         "quote": quote,
         "type": "proof",
         "support_level": "stated",
@@ -44,6 +44,7 @@ def item(passage: str, quote: str, key: str = "p.approval") -> dict[str, Any]:
         "price",
         "aspirational",
         "explicit_metadata",
+        "filtering",
         "long_quote",
         "unknown_passage",
         "unknown_key",
@@ -55,7 +56,7 @@ def item(passage: str, quote: str, key: str = "p.approval") -> dict[str, Any]:
         "cancelled",
     ],
 )
-def test_extract_scenarios(scenario: str) -> None:
+def test_extract_scenarios(scenario: str, caplog: pytest.LogCaptureFixture) -> None:
     """Protect verified quotes, bounded repair and untrusted source handling (#3)."""
     passages: list[dict[str, Any]] = [
         {"label": "P1", "text": "Fresh coffee. Local beans.", "locator": "page 1"},
@@ -90,6 +91,26 @@ def test_extract_scenarios(scenario: str) -> None:
         quote = " ".join(f"word{i}" for i in range(30))
         passages[0]["text"] = quote
         items = [item("P1", quote)]
+    elif scenario == "filtering":
+        caplog.set_level("INFO", logger="ingestion.agents.a2_extract.agent")
+        metadata = "This document is a set of brand guidelines."
+        policy = "the document requires staff to obtain consent."
+        passages = [
+            {"label": "P1", "text": f"{metadata} {policy} Up to 30 days."},
+            {"label": "P2", "text": "Limited to 30 days. 30 weeks. 45 days. No 30-day freeze."},
+        ]
+        items = [
+            dict(item("P1", "Fabricated quote"), text="Members can freeze for up to 30 days."),
+            item("P1", metadata),
+            dict(item("P1", policy), type="policy"),
+            dict(item("P1", "Up to 30 days."), text="Members can freeze for up to 30 days."),
+            dict(
+                item("P2", "Limited to 30 days."), text=" MEMBERS can freeze for  up to 30 DAYS! "
+            ),
+            dict(item("P2", "30 weeks."), text="Members can freeze for up to 30 weeks."),
+            dict(item("P2", "45 days."), text="Members can freeze for up to 45 days."),
+            dict(item("P2", "No 30-day freeze."), text="Members cannot freeze for up to 30 days."),
+        ]
     elif scenario == "unknown_passage":
         items[0]["passage"] = "P9"
         script = [json.dumps({"items": items})]
@@ -149,7 +170,7 @@ def test_extract_scenarios(scenario: str) -> None:
         assert state["state"] == "succeeded"
         result = client.get(f"{path}/result").json()
         output = result["output"]
-        assert result["provenance"]["prompt_version"] == "ingest.doc_extractor@1.2.0"
+        assert result["provenance"]["prompt_version"] == "ingest.doc_extractor@1.3.0"
         assert len(model.calls) == (2 if scenario == "unknown_passage" else 1)
         if scenario == "price":
             # D-23: stale model replies cannot turn product prices into evidence.
@@ -168,6 +189,25 @@ def test_extract_scenarios(scenario: str) -> None:
         elif scenario == "fabricated":
             assert len(output["items"]) == 2
             assert output["dropped_items"] == 1
+        elif scenario == "filtering":
+            assert output["dropped_items"] == 3
+            assert [evidence["quote"] for evidence in output["items"]] == [
+                "the document requires staff to obtain consent.",
+                "Up to 30 days.",
+                "30 weeks.",
+                "45 days.",
+                "No 30-day freeze.",
+            ]
+            assert output["items"][0]["type"] == "policy"
+            events = [
+                vars(record)["event_fields"]
+                for record in caplog.records
+                if record.getMessage() == "extract_evidence_filtered"
+            ]
+            assert [(event["reason"], event["dropped"]) for event in events] == [
+                ("document_metadata", 1),
+                ("duplicate_statement", 1),
+            ]
         elif scenario == "long_quote":
             assert output == {"items": [], "dropped_items": 1}
         elif scenario == "empty":
