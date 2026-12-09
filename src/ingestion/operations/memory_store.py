@@ -107,6 +107,12 @@ class InMemoryOperationStore:
             raise ValueError("operation is not running")
         return record
 
+    async def heartbeat(self, operation_id: str) -> None:
+        async with self._lock:
+            record = self._records.get(operation_id)
+            if record is not None and record.status == OperationState.running:
+                record.claimed_at = datetime.now(UTC)
+
     async def set_stage(self, operation_id: str, stage: str, progress_percent: int | None) -> None:
         async with self._lock:
             record = self._running(operation_id)

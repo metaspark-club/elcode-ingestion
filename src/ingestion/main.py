@@ -64,7 +64,12 @@ def create_app(
                 yield
                 return
             task = asyncio.create_task(
-                OperationWorker(operation_store, operation_registry, metrics).run_forever(
+                OperationWorker(
+                    operation_store,
+                    operation_registry,
+                    metrics,
+                    heartbeat_seconds=app_settings.operation_stale_seconds / 3,
+                ).run_forever(
                     stale_seconds=app_settings.operation_stale_seconds,
                     max_attempts=app_settings.operation_max_attempts,
                     recovery_interval=app_settings.worker_recovery_interval_seconds,

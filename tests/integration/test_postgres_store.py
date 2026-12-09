@@ -88,6 +88,18 @@ async def scenarios(engine: AsyncEngine, name: str) -> None:
             )
             claimed_one = await asyncio.wait_for(store.claim_next(), timeout=5)
         assert claimed_one is not None and claimed_one.operation_id == second.operation_id
+    elif name == "heartbeat":
+        claimed_first = await store.claim_next()
+        assert claimed_first is not None and claimed_first.claimed_at is not None
+        await asyncio.sleep(0.05)
+        await store.heartbeat(first.operation_id)
+        refreshed = await store.get(first.operation_id)
+        assert refreshed is not None and refreshed.claimed_at is not None
+        assert refreshed.claimed_at > claimed_first.claimed_at
+        # A finished operation has no claim to refresh.
+        done = await store.complete(first.operation_id, {"text": "result"}, provenance())
+        await store.heartbeat(first.operation_id)
+        assert await store.get(first.operation_id) == done
     elif name == "cancel_queued":
         cancelled = await store.request_cancel(first.operation_id)
         assert cancelled is not None and cancelled.status == OperationState.cancelled
@@ -127,6 +139,7 @@ async def scenarios(engine: AsyncEngine, name: str) -> None:
         "fifo",
         "concurrent",
         "skip_locked",
+        "heartbeat",
         "cancel_queued",
         "cancel_running",
         "complete_fail",

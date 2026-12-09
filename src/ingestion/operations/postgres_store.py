@@ -231,6 +231,19 @@ class PostgresOperationStore:
         )
         return _record(row)
 
+    async def heartbeat(self, operation_id: str) -> None:
+        # Only a running operation has a claim to refresh; finished ones are left untouched.
+        async with self._engine.begin() as conn:
+            await conn.execute(
+                update(operations)
+                .where(
+                    operations.c.operation_id == operation_id,
+                    operations.c.status == OperationState.running.value,
+                    _shared_request(),
+                )
+                .values(claimed_at=datetime.now(UTC))
+            )
+
     async def set_stage(self, operation_id: str, stage: str, progress_percent: int | None) -> None:
         async with self._engine.begin() as conn:
             await self._running(conn, operation_id)

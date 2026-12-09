@@ -66,6 +66,10 @@ class OperationStore(Protocol):
         self, max_age_seconds: float, max_attempts: int, now: datetime | None = None
     ) -> int: ...
 
+    async def heartbeat(self, operation_id: str) -> None:
+        """Refresh the claim time of a running operation so it is not taken for abandoned."""
+        ...
+
     async def set_stage(
         self, operation_id: str, stage: str, progress_percent: int | None
     ) -> None: ...
