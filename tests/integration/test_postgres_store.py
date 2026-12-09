@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from ingestion.contracts.envelope import (
@@ -14,7 +15,7 @@ from ingestion.contracts.envelope import (
     OperationState,
     Provenance,
 )
-from ingestion.operations.db import create_schema, metadata
+from ingestion.operations.db import create_schema, metadata, operations
 from ingestion.operations.postgres_store import PostgresOperationStore
 from ingestion.operations.store import RequestIdConflictError
 from tests.requests import OTHER_HASH, stored_request
@@ -75,6 +76,18 @@ async def scenarios(engine: AsyncEngine, name: str) -> None:
             }
         assert all(r is not None and r.status == OperationState.running for r in claimed)
         assert await store.claim_next() is None
+    elif name == "skip_locked":
+        # Another worker is busy with the oldest job: its row is locked, not yet claimed.
+        # The next claim must skip it and take the next job instead of waiting or returning None.
+        second, _ = await store.create(stored_request("request-2"))
+        async with engine.begin() as holder:
+            await holder.execute(
+                select(operations)
+                .where(operations.c.operation_id == first.operation_id)
+                .with_for_update()
+            )
+            claimed_one = await asyncio.wait_for(store.claim_next(), timeout=5)
+        assert claimed_one is not None and claimed_one.operation_id == second.operation_id
     elif name == "cancel_queued":
         cancelled = await store.request_cancel(first.operation_id)
         assert cancelled is not None and cancelled.status == OperationState.cancelled
@@ -113,6 +126,7 @@ async def scenarios(engine: AsyncEngine, name: str) -> None:
         "conflict",
         "fifo",
         "concurrent",
+        "skip_locked",
         "cancel_queued",
         "cancel_running",
         "complete_fail",
